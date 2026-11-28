@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -136,7 +137,8 @@ fun Gambar(
         delay(140)
         placeholderSiap = true
     }
-    Box(modifier.background(Kartu)) {
+    // clipToBounds: zoom awal 1,06x tidak boleh meluber keluar kotak (garis terang di atas judul)
+    Box(modifier.clipToBounds().background(Kartu)) {
         val alfa by androidx.compose.animation.core.animateFloatAsState(
             if (berhasil) 1f else 0f,
             if (langsungTampil) {
@@ -234,6 +236,8 @@ fun ChipSkor(
     skor: Double,
     modifier: Modifier = Modifier,
 ) {
+    // belum ada nilai (mis. Segera Tayang): jangan tampilkan chip "★ –"
+    if (skor <= 0.0) return
     Row(
         modifier
             .clip(RoundedCornerShape(8.dp))

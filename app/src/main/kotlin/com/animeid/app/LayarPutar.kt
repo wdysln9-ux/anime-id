@@ -368,7 +368,9 @@ fun LayarPutar(
         }
     }
     // Kembali dari halaman putar: video mengecil jadi mini pemutar dan lanjut dari posisi terakhir.
-    val kembaliKeMini: () -> Unit = {
+    val kembaliKeMini: () -> Unit = kembali@{
+        // halaman sedang dianimasikan keluar: tekanan Kembali kedua diabaikan supaya mini tidak dibuat ulang
+        if (sedangKeluar) return@kembali
         val alamat =
             when {
                 berkasLokal != null -> "lokal:" + berkasLokal.absolutePath

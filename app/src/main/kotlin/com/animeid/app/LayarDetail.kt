@@ -28,8 +28,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -65,6 +67,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 // ================= Detail =================
+// Warna aksen per judul: dipakai ulang saat Detail dibuat ulang (mis. kembali dari Pemutar)
+// supaya warna latar tidak beranimasi dari nol lagi.
+private val cacheAksen = HashMap<String, Color>()
+
 // Warna aksen halaman detail harus GELAP: Palette bisa mengembalikan warna dominan yang terang
 // (banner bernuansa putih/salju), dan itu membuat latar gradien + bagian bawah banner
 // berpendar putih saat warnanya beranimasi masuk.
@@ -89,6 +95,8 @@ fun LayarDetail(
     // true selama berkas judul (daftar episode) sedang diambil dari jaringan
     memuatEpisode: Boolean = false,
     onCobaLagiEpisode: () -> Unit = {},
+    // posisi gulir dipegang induk supaya tidak hilang saat Detail dibuang (mis. membuka Pemutar)
+    statusGulir: LazyListState = rememberLazyListState(),
 ) {
     val ctx = LocalContext.current
     // keadaan per judul: tidak terbawa bila halaman detail berpindah ke judul lain
@@ -131,9 +139,9 @@ fun LayarDetail(
     val segeraTayang = j.episodes.isEmpty() && labelStatus(j.status) == "Segera Tayang"
     BackHandler { onKembali() }
     // Warna dinamis: ambil warna gelap dominan dari banner begitu gambarnya termuat
-    var aksen by remember(j.id) { mutableStateOf<Color?>(null) }
+    var aksen by remember(j.id) { mutableStateOf<Color?>(cacheAksen[j.id]) }
     LaunchedEffect(bannerTampil) {
-        if (bannerTampil.isBlank()) return@LaunchedEffect
+        if (bannerTampil.isBlank() || aksen != null) return@LaunchedEffect
         val hasil =
             SingletonImageLoader.get(ctx).execute(
                 ImageRequest
@@ -165,7 +173,11 @@ fun LayarDetail(
                         null
                     }
                 }
-            if (rgb != null) aksen = Color(gelapkanAksen(rgb))
+            if (rgb != null) {
+                val warna = Color(gelapkanAksen(rgb))
+                aksen = warna
+                cacheAksen[j.id] = warna
+            }
         }
     }
     val aksenAnim by animateColorAsState(
@@ -181,10 +193,17 @@ fun LayarDetail(
                 .height(520.dp)
                 .background(Brush.verticalGradient(listOf(aksenAnim.copy(alpha = 0.55f), Latar))),
         )
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = statusGulir) {
             item {
                 Box(Modifier.fillMaxWidth().height(252.dp)) {
                     Gambar(bannerTampil, Modifier.fillMaxSize(), fokusX = fokusTampil)
+                    // scrim atas: ikon status bar dan tombol tetap terbaca di atas poster terang
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(120.dp)
+                            .background(Brush.verticalGradient(listOf(Latar.copy(alpha = 0.7f), Color.Transparent))),
+                    )
                     Box(
                         Modifier.fillMaxSize().background(
                             Brush.verticalGradient(

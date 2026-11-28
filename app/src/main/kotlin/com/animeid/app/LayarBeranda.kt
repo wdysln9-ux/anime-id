@@ -9,6 +9,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +33,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -41,12 +45,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -143,6 +147,19 @@ fun LayarBeranda(
     var modeCari by rememberSaveable { mutableStateOf(false) }
     var kueri by rememberSaveable { mutableStateOf("") }
     var penuh by rememberSaveable { mutableStateOf<String?>(null) }
+    // true bila halaman penuh dibuka dari halaman Pencarian (chip/baris genre): Kembali ke sana, bukan ke Beranda
+    var asalCari by rememberSaveable { mutableStateOf(false) }
+    // true sesaat setelah kembali ke Pencarian dari halaman penuh: papan ketik tidak dibuka lagi
+    var pulihCari by remember { mutableStateOf(false) }
+
+    fun tutupPenuh() {
+        penuh = null
+        if (asalCari) {
+            asalCari = false
+            pulihCari = true
+            modeCari = true
+        }
+    }
     // Saringan halaman "Semua Anime" (gaya aplikasi populer): saring genre
     // + pilihan urutan. Setelan disetel ulang tiap halaman penuh berganti.
     var saringGenre by rememberSaveable { mutableStateOf<String?>(null) }
@@ -163,13 +180,16 @@ fun LayarBeranda(
         }
     val fokusCari = remember { FocusRequester() }
     // papan ketik hanya dibuka saat pencarian baru dimulai, bukan saat kembali dari Detail
-    LaunchedEffect(modeCari) { if (modeCari && kueri.isBlank()) fokusCari.requestFocus() }
+    LaunchedEffect(modeCari) {
+        if (modeCari && kueri.isBlank() && !pulihCari) fokusCari.requestFocus()
+        pulihCari = false
+    }
     var kotakNotif by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = aktif && (penuh != null || modeCari || kotakNotif)) {
         if (kotakNotif) {
             kotakNotif = false
         } else if (penuh != null) {
-            penuh = null
+            tutupPenuh()
         } else {
             modeCari = false
             kueri = ""
@@ -294,22 +314,20 @@ fun LayarBeranda(
             else -> sudahTayang.filter { x -> pen in x.genres }.sortedByDescending { x -> x.skor }
         }
     val normal = !modeCari && pen == null
-    // Beranda & halaman penuh memakai LazyColumn yang sama, jadi posisi gulir ikut terbawa.
-    // Simpan posisi Beranda, buka halaman penuh dari atas, lalu pulihkan saat kembali.
+    // Beranda punya state gulir sendiri (posisinya utuh saat halaman penuh/pencarian dibuka);
+    // halaman penuh & pencarian memakai state baru tiap dibuka, jadi mulai dari atas tanpa
+    // kedip lompatan posisi (dulu scrollToItem jalan sesudah frame pertama digambar).
     val daftarBeranda = rememberLazyListState()
-    var posBeranda by remember { mutableStateOf(0 to 0) }
-    LaunchedEffect(pen) {
-        if (pen != null) {
-            daftarBeranda.scrollToItem(0)
-        } else {
-            daftarBeranda.scrollToItem(posBeranda.first, posBeranda.second)
-        }
-    }
-    LaunchedEffect(pen, modeCari) {
-        if (pen == null && !modeCari) {
-            snapshotFlow { daftarBeranda.firstVisibleItemIndex to daftarBeranda.firstVisibleItemScrollOffset }
-                .collect { posBeranda = it }
-        }
+    val daftarLain = remember(pen, modeCari) { LazyListState() }
+    val statusDaftar = if (pen != null || modeCari) daftarLain else daftarBeranda
+    // Fade-in 200 ms tiap berganti Beranda <-> halaman penuh/pencarian. Animatable baru dibuat
+    // SINKRON saat pen/modeCari berubah (alfa 0 sejak frame pertama), kecuali komposisi awal
+    // supaya tidak dobel dengan transisi tab/Detail.
+    val sudahMasuk = remember { booleanArrayOf(false) }
+    val alfaHalaman = remember(pen, modeCari) { Animatable(if (sudahMasuk[0]) 0f else 1f) }
+    SideEffect { sudahMasuk[0] = true }
+    LaunchedEffect(alfaHalaman) {
+        if (alfaHalaman.value < 1f) alfaHalaman.animateTo(1f, tween(200, easing = LinearOutSlowInEasing))
     }
     val kabar = remember(versiKabar) { bacaKabar(ctx) }
     val adaBaru = kabar.any { !it.dibaca }
@@ -332,8 +350,11 @@ fun LayarBeranda(
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 // Normal: daftar dipotong tepat di bawah status bar.
-                Modifier.fillMaxSize().then(if (normal) Modifier.padding(top = atas) else Modifier),
-                state = daftarBeranda,
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = alfaHalaman.value }
+                    .then(if (normal) Modifier.padding(top = atas) else Modifier),
+                state = statusDaftar,
                 contentPadding = PaddingValues(top = if (normal) 0.dp else atas, bottom = 118.dp),
             ) {
                 if (normal) {
@@ -423,7 +444,7 @@ fun LayarBeranda(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(
-                                Modifier.size(40.dp).clip(CircleShape).clickable { penuh = null },
+                                Modifier.size(40.dp).clip(CircleShape).clickable { tutupPenuh() },
                                 contentAlignment = Alignment.Center,
                             ) { Ikon("kembali", Modifier.size(21.dp), Redup) }
                             Spacer(Modifier.width(6.dp))
@@ -692,6 +713,7 @@ fun LayarBeranda(
                                                 .background(Kartu)
                                                 .border(1.dp, Garis, RoundedCornerShape(20.dp))
                                                 .clickable {
+                                                    asalCari = true
                                                     penuh = g
                                                     modeCari = false
                                                     kueri = ""
@@ -712,6 +734,7 @@ fun LayarBeranda(
                                     g,
                                     Modifier.padding(horizontal = 18.dp),
                                     onLihatSemua = {
+                                        asalCari = true
                                         penuh = g
                                         modeCari = false
                                         kueri = ""

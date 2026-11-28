@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -123,6 +124,8 @@ fun Aplikasi() {
     var tab by rememberSaveable { mutableStateOf(0) }
     var halamanAkunBuka by remember { mutableStateOf(false) }
     val penyimpanTab = rememberSaveableStateHolder()
+    // posisi gulir Detail per judul: bertahan saat Detail dibuang demi Pemutar, dibuang saat Detail ditutup
+    val gulirDetail = remember { HashMap<String, LazyListState>() }
     // Detail/pemutar disimpan sebagai id (objek Judul tidak bisa disimpan) supaya
     // pulih bila sistem mematikan proses saat aplikasi di latar.
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -352,12 +355,15 @@ fun Aplikasi() {
                         }
                     }
                     d != null -> {
+                        val statusGulirDetail = remember(d.id) { gulirDetail.getOrPut(d.id) { LazyListState() } }
                         LayarDetail(
                             j = d,
+                            statusGulir = statusGulirDetail,
                             favorit = favorit.contains(d.id),
                             onToggleFav = { toggleFav(d) },
                             onKembali = {
                                 tokenNav[0]++
+                                gulirDetail.remove(d.id)
                                 detail = null
                             },
                             onPutar = { idx -> putar = d to idx },
@@ -368,7 +374,9 @@ fun Aplikasi() {
                     else -> {
                         // isi tab memenuhi layar; kapsul navbar melayang di atasnya dengan scrim pemudar
                         // Gaya aplikasi populer: kembali dari tab lain menuju Beranda dulu, baru keluar
-                        BackHandler(enabled = tab != 0 && !sibukNav) { tab = 0 }
+                        // Tetap aktif selama transisi (ditelan saja): bila dimatikan, Kembali yang
+                        // ditekan di tengah animasi jatuh ke bawaan sistem dan menutup aplikasi.
+                        BackHandler(enabled = tab != 0) { if (!sibukNav) tab = 0 }
                         Box(Modifier.fillMaxSize()) {
                             Box(Modifier.fillMaxSize().then(if (hemat) Modifier else Modifier.hazeSource(haze))) {
                                 // tiap tab menyimpan state-nya (posisi gulir, halaman penuh, pencarian)

@@ -5420,7 +5420,7 @@ fun LayarAkun(
             }
             // Statistik hanya tampil setelah masuk
             if (masuk) {
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(14.dp))
                 KartuStatistik(
                     ringkasan = remember { StatistikTonton.ringkasan(ctx) },
                     disimpan = remember { bacaFavorit(ctx).size },
@@ -5428,8 +5428,7 @@ fun LayarAkun(
                 )
             }
             // Pengaturan selalu paling bawah
-            Spacer(Modifier.height(24.dp))
-            JudulMenu("Lainnya")
+            Spacer(Modifier.height(14.dp))
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -5463,14 +5462,7 @@ private fun KartuStatistik(
 ) {
     val (angka, satuan) = StatistikTonton.fmtDurasi(ringkasan.msMinggu)
     val puncak = (ringkasan.perHari.maxOrNull() ?: 0L).coerceAtLeast(1L)
-    val tinggiMaks = 64.dp
-    Row(
-        Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text("Statistik", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Samar)
-        Text("7 hari terakhir", fontSize = 12.sp, color = Samar)
-    }
+    val tinggiMaks = 48.dp
     Column(
         Modifier
             .fillMaxWidth()
@@ -5478,7 +5470,7 @@ private fun KartuStatistik(
             .clip(RoundedCornerShape(20.dp))
             .background(Kartu)
             .border(1.dp, Garis, RoundedCornerShape(20.dp))
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
@@ -5506,7 +5498,7 @@ private fun KartuStatistik(
                 )
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         Row(
             Modifier.fillMaxWidth().height(tinggiMaks),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -5544,20 +5536,17 @@ private fun KartuStatistik(
                 )
             }
         }
-        Spacer(Modifier.height(14.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            UbinStatistik("putar", ringkasan.episode, "Episode", Modifier.weight(1f))
-            UbinStatistik("markah", disimpan, "Disimpan", Modifier.weight(1f))
-            UbinStatistik("unduhan", diunduh, "Unduhan", Modifier.weight(1f))
+            UbinStatistik(ringkasan.episode, "Episode", Modifier.weight(1f))
+            UbinStatistik(disimpan, "Disimpan", Modifier.weight(1f))
+            UbinStatistik(diunduh, "Unduhan", Modifier.weight(1f))
         }
     }
 }
 
 @Composable
 private fun UbinStatistik(
-    ikon: String,
     nilai: Int,
     label: String,
     modifier: Modifier = Modifier,
@@ -5566,13 +5555,11 @@ private fun UbinStatistik(
         modifier
             .clip(RoundedCornerShape(14.dp))
             .background(Latar)
-            .padding(vertical = 12.dp),
+            .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Ikon(ikon, Modifier.size(20.dp), Zamrud)
-        Spacer(Modifier.height(4.dp))
-        Text(nilai.toString(), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Teks, maxLines = 1)
-        Text(label, fontSize = 11.sp, color = Samar, maxLines = 1)
+        Text(nilai.toString(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Zamrud, maxLines = 1)
+        Text(label, fontSize = 12.sp, color = Redup, maxLines = 1)
     }
 }
 
@@ -6372,8 +6359,6 @@ fun LayarDetail(
                             Ikon("unduhan", Modifier.size(18.dp), Redup)
                         }
                     }
-                    Spacer(Modifier.width(6.dp))
-                    Ikon("putar", Modifier.size(17.dp), Zamrud, terisi = true)
                 }
             }
             // ruang di bawah daftar: di atas bilah navigasi sistem (edge-to-edge)

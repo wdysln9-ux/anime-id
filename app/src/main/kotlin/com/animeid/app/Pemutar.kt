@@ -122,6 +122,20 @@ object CachePemutar {
         }
 }
 
+// Jaringan tidak berbayar (Wi-Fi) atau bukan? Fungsi top-level, bukan anggota
+// PemanasanVideo — isinya hanya ConnectivityManager (bukan API Media3), jadi pemakaian
+// dari Pengaturan/Pengunduh tidak butuh @UnstableApi.
+fun jaringanAman(ctx: Context): Boolean {
+    return try {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val cap = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+        cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    } catch (e: Exception) {
+        false
+    }
+}
+
 // Pemanasan episode berikutnya (versi aman): hanya playlist + 2 segmen pertama
 // rendisi terendah (3 segmen), ditulis ke cache yang sama dengan pemutar. Hanya dijalankan
 // di jaringan tidak berbayar (Wi-Fi), saat episode berjalan >=70% dan penyangga
@@ -129,17 +143,6 @@ object CachePemutar {
 @UnstableApi
 object PemanasanVideo {
     private val sudah = java.util.Collections.synchronizedSet(HashSet<String>())
-
-    fun jaringanAman(ctx: Context): Boolean {
-        return try {
-            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-            val cap = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
-            cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-        } catch (e: Exception) {
-            false
-        }
-    }
 
     private fun fabrik(ctx: Context): androidx.media3.datasource.cache.CacheDataSource.Factory {
         val http = CachePemutar.pabrikHttp()
@@ -1088,3 +1091,4 @@ fun PemutarExo(
         }
     }
 }
+

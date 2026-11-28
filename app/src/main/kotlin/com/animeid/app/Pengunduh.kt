@@ -286,7 +286,7 @@ object Pengunduh {
             return
         }
         // pengguna memilih unduh hanya lewat Wi-Fi (Pengaturan)
-        if (Setelan.unduhHanyaWifi(app) && !PemanasanVideo.jaringanAman(app)) {
+        if (Setelan.unduhHanyaWifi(app) && !jaringanAman(app)) {
             kabar("Unduhan hanya lewat Wi-Fi. Sambungkan ke Wi-Fi atau ubah di Pengaturan > Unduhan & data.")
             return
         }
@@ -308,7 +308,7 @@ object Pengunduh {
                     unduhHls(sumber, sementara, batasBw, { dibatalkan.contains(k) }) { p ->
                         aktif[k] = p
                         // pindah ke data seluler di tengah jalan: hentikan, jangan diam-diam menghabiskan kuota
-                        if (wajibWifi && !PemanasanVideo.jaringanAman(app)) throw java.io.IOException("Wi-Fi terputus")
+                        if (wajibWifi && !jaringanAman(app)) throw java.io.IOException("Wi-Fi terputus")
                     }
                 val akhir = java.io.File(folder(app), aman(k) + "." + ext)
                 if (akhir.exists()) akhir.delete()
@@ -340,3 +340,4 @@ object Pengunduh {
         }
     }
 }
+

@@ -105,7 +105,7 @@ object Setelan {
     ) = prefs(c).edit().putBoolean("hemat_data", v).apply()
 
     // Hemat data hanya berlaku saat TIDAK di Wi-Fi/jaringan tanpa kuota
-    fun hematAktif(c: Context) = hematData(c) && !PemanasanVideo.jaringanAman(c)
+    fun hematAktif(c: Context) = hematData(c) && !jaringanAman(c)
 
     private fun adaInternet(c: Context): Boolean =
         try {
@@ -118,7 +118,7 @@ object Setelan {
 
     // Boleh memanaskan video (playlist + segmen pertama) sekarang?
     fun bolehPanaskan(c: Context): Boolean {
-        if (PemanasanVideo.jaringanAman(c)) return true
+        if (jaringanAman(c)) return true
         if (hematData(c)) return false
         return !pemanasanHanyaWifi(c) && adaInternet(c)
     }
@@ -646,3 +646,4 @@ private fun BarisIzin(
         )
     }
 }
+

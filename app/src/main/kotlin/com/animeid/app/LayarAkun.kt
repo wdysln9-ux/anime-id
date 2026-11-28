@@ -319,6 +319,7 @@ fun LayarAkun(
         if (h != null) {
             when (h) {
                 "Bantuan" -> HalamanBantuan(onKembali = { halaman = null })
+                "Pengaturan" -> HalamanPengaturan(onKembali = { halaman = null })
                 else -> HalamanKosong(h, onKembali = { halaman = null })
             }
         }

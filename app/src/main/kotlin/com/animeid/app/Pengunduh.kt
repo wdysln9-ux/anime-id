@@ -202,6 +202,7 @@ object Pengunduh {
     private fun unduhHls(
         url: String,
         tujuan: java.io.File,
+        batasBw: Long,
         batal: () -> Boolean,
         lapor: (Int) -> Unit,
     ): String {
@@ -212,7 +213,7 @@ object Pengunduh {
             if (baris.any { it.startsWith("#EXT-X-MEDIA") && it.contains("TYPE=AUDIO") && it.contains("URI=") }) {
                 throw java.io.IOException("Episode ini memakai audio terpisah dan belum bisa diunduh")
             }
-            // rendisi terbaik yang bitrate-nya <= 3 Mbps (kira-kira 720p); bila tak ada, yang terendah
+            // rendisi terbaik yang bitrate-nya <= batas pilihan pengguna (Hemat ~480p, Seimbang ~720p, Terbaik tanpa batas); bila tak ada, yang terendah
             var terbaik: String? = null
             var bwTerbaik = -1L
             var terendah: String? = null
@@ -230,7 +231,7 @@ object Pengunduh {
                 while (j < baris.size && (baris[j].isBlank() || baris[j].startsWith("#"))) j++
                 if (j >= baris.size) continue
                 val u = baris[j].trim()
-                if (bw <= 3_000_000L && bw > bwTerbaik) {
+                if (bw <= batasBw && bw > bwTerbaik) {
                     bwTerbaik = bw
                     terbaik = u
                 }
@@ -284,6 +285,11 @@ object Pengunduh {
             kabar("Episode ini belum punya sumber untuk diunduh.")
             return
         }
+        // pengguna memilih unduh hanya lewat Wi-Fi (Pengaturan)
+        if (Setelan.unduhHanyaWifi(app) && !PemanasanVideo.jaringanAman(app)) {
+            kabar("Unduhan hanya lewat Wi-Fi. Sambungkan ke Wi-Fi atau ubah di Pengaturan > Unduhan & data.")
+            return
+        }
         // jangan mulai bila ruang penyimpanan hampir habis (satu episode bisa ratusan MB)
         if (folder(app).usableSpace < 300L * 1024 * 1024) {
             kabar("Ruang penyimpanan hampir penuh. Kosongkan dulu sebelum mengunduh.")
@@ -296,7 +302,14 @@ object Pengunduh {
             val sementara = java.io.File(folder(app), aman(k) + ".part")
             var pesanAkhir: String
             try {
-                val ext = unduhHls(sumber, sementara, { dibatalkan.contains(k) }) { p -> aktif[k] = p }
+                val batasBw = Setelan.batasBwUnduhan(app)
+                val wajibWifi = Setelan.unduhHanyaWifi(app)
+                val ext =
+                    unduhHls(sumber, sementara, batasBw, { dibatalkan.contains(k) }) { p ->
+                        aktif[k] = p
+                        // pindah ke data seluler di tengah jalan: hentikan, jangan diam-diam menghabiskan kuota
+                        if (wajibWifi && !PemanasanVideo.jaringanAman(app)) throw java.io.IOException("Wi-Fi terputus")
+                    }
                 val akhir = java.io.File(folder(app), aman(k) + "." + ext)
                 if (akhir.exists()) akhir.delete()
                 if (!sementara.renameTo(akhir)) throw java.io.IOException("Gagal menyimpan berkas")

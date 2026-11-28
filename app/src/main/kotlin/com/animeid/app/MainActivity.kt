@@ -34,6 +34,8 @@ class MainActivity : ComponentActivity() {
         }
         splash.setOnExitAnimationListener { it.remove() }
         super.onCreate(savedInstanceState)
+        // tema pilihan pengguna dimuat SEBELUM tampilan apa pun digambar
+        Setelan.muatTema(this)
         // latar jendela disamakan dengan latar aplikasi sejak awal — membunuh kedip putih saat mulai
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Latar.toArgb()))
         // ikon status bar & nav bar terang di atas latar gelap
@@ -73,6 +75,12 @@ class MainActivity : ComponentActivity() {
                         delay(150)
                         perbaruiPip()
                     }
+            }
+            // latar jendela ikut berganti saat tema diubah dari Pengaturan
+            LaunchedEffect(Latar) {
+                if (!KeadaanPip.sedangPip) {
+                    window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Latar.toArgb()))
+                }
             }
             TemaAnime { Aplikasi() }
         }

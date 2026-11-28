@@ -123,7 +123,7 @@ fun LayarDetail(
         val url = epMulai.playlist ?: return@LaunchedEffect
         if (!url.startsWith("http")) return@LaunchedEffect
         if (Pengunduh.kunci(j.id, epMulai.number) in unduhanTersimpan) return@LaunchedEffect
-        if (!PemanasanVideo.jaringanAman(ctx)) return@LaunchedEffect
+        if (!Setelan.bolehPanaskan(ctx)) return@LaunchedEffect
         delay(800) // jangan bersaing dengan pemuatan banner
         withContext(Dispatchers.IO) { PemanasanVideo.panaskan(ctx, url) }
     }

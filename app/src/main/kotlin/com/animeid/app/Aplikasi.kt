@@ -172,7 +172,9 @@ fun Aplikasi() {
     val tokenNav = remember { intArrayOf(0) }
     val sedangPramuat = remember { HashSet<String>() }
     androidx.compose.runtime.DisposableEffect(Unit) {
-        PramuatDetail.aksi = { j ->
+        PramuatDetail.aksi = aksi@{ j ->
+            // Hemat data di data seluler: tanpa pramuat
+            if (Setelan.hematAktif(ctx)) return@aksi
             if (j.banner.isNotBlank()) {
                 SingletonImageLoader.get(ctx).enqueue(
                     ImageRequest

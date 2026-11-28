@@ -14,24 +14,64 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 
-// ================= Palet Zamrud =================
-val Latar = Color(0xFF0A140F)
-val Kartu = Color(0xFF132219)
-val Kartu2 = Color(0xFF1A2D21)
-val Garis = Color(0xFF24402F)
-val Zamrud = Color(0xFF2FBF8F)
-internal val ZamrudGelap = Color(0xFF1E7A5A)
-internal val ZamrudTerang = Color(0xFF4FD6AA) // tint lebih terang dari Zamrud, untuk gradien
-internal val DiAtasZamrud = Color(0xFF06231A)
-val Teks = Color(0xFFF2F7F4)
-val Redup = Color(0xFFA7BFB2)
-val Samar = Color(0xFF6E8A7B)
+// ================= Palet (bisa diganti dari Pengaturan > Tampilan) =================
+// Warna di bawah ini adalah PEMBACA: nilainya diambil dari PaletAktif yang berupa state Compose,
+// jadi semua layar otomatis tergambar ulang begitu tema diganti. Nama dan cara pakainya tidak
+// berubah (Latar, Kartu, Zamrud, ...), sehingga kode layar lain tidak perlu disentuh.
+class PaletWarna(
+    val latar: Color,
+    val kartu: Color,
+    val kartu2: Color,
+    val garis: Color,
+    val aksen: Color,
+    val aksenGelap: Color,
+    val aksenTerang: Color,
+    val diAtasAksen: Color,
+    val teks: Color,
+    val redup: Color,
+    val samar: Color,
+)
+
+// Tema Zamrud asli (bawaan)
+val PaletBawaan =
+    PaletWarna(
+        latar = Color(0xFF0A140F),
+        kartu = Color(0xFF132219),
+        kartu2 = Color(0xFF1A2D21),
+        garis = Color(0xFF24402F),
+        aksen = Color(0xFF2FBF8F),
+        aksenGelap = Color(0xFF1E7A5A),
+        aksenTerang = Color(0xFF4FD6AA),
+        diAtasAksen = Color(0xFF06231A),
+        teks = Color(0xFFF2F7F4),
+        redup = Color(0xFFA7BFB2),
+        samar = Color(0xFF6E8A7B),
+    )
+
+object PaletAktif {
+    var p: PaletWarna by mutableStateOf(PaletBawaan)
+}
+
+val Latar: Color get() = PaletAktif.p.latar
+val Kartu: Color get() = PaletAktif.p.kartu
+val Kartu2: Color get() = PaletAktif.p.kartu2
+val Garis: Color get() = PaletAktif.p.garis
+val Zamrud: Color get() = PaletAktif.p.aksen
+internal val ZamrudGelap: Color get() = PaletAktif.p.aksenGelap
+internal val ZamrudTerang: Color get() = PaletAktif.p.aksenTerang // tint lebih terang dari aksen, untuk gradien
+internal val DiAtasZamrud: Color get() = PaletAktif.p.diAtasAksen
+val Teks: Color get() = PaletAktif.p.teks
+val Redup: Color get() = PaletAktif.p.redup
+val Samar: Color get() = PaletAktif.p.samar
 internal val BintangW = Color(0xFFFFC94D)
 internal val MerahLembut = Color(0xFFE88A8A)
 

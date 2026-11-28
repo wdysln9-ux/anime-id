@@ -264,7 +264,10 @@ fun PemutarExo(
     var menuKecepatan by remember { mutableStateOf(false) }
     var menuKualitas by remember { mutableStateOf(false) }
     var daftarKualitas by remember { mutableStateOf<List<Int>>(emptyList()) }
-    var kualitasPilih by remember { mutableStateOf(prefs(ctx).getInt("kualitas", 0)) } // 0 = otomatis
+    // 0 = otomatis. Hemat data (di data seluler) mengabaikan pilihan tersimpan di atas 480p.
+    var kualitasPilih by remember {
+        mutableStateOf(prefs(ctx).getInt("kualitas", 0).let { q -> if (Setelan.hematAktif(ctx) && q > 480) 0 else q })
+    }
     var tinggiAktif by remember { mutableStateOf(0) }
     // Pilihan kualitas yang BENAR-BENAR berlaku di episode ini: pilihan tersimpan (mis. 1080p)
     // bisa tidak ada di episode lain; saat itu pemutar berjalan Otomatis dan label harus jujur.
@@ -392,6 +395,14 @@ fun PemutarExo(
                 .build()
                 .apply {
                     setPlaybackSpeed(prefs(ctx).getFloat("kecepatan", 1f))
+                    // Hemat data: batasi video ke 480p selama memakai data seluler
+                    if (Setelan.hematAktif(ctx)) {
+                        trackSelectionParameters =
+                            trackSelectionParameters
+                                .buildUpon()
+                                .setMaxVideoSize(Int.MAX_VALUE, 480)
+                                .build()
+                    }
                 }
         }
 
@@ -652,7 +663,7 @@ fun PemutarExo(
             delay(5000)
             val hampirTamat = durasi > 0 && posisi.toLong() * 100 >= durasi.toLong() * 70
             if (hampirTamat && !buffering && exo.totalBufferedDuration >= 15_000 &&
-                PemanasanVideo.jaringanAman(ctx)
+                Setelan.bolehPanaskan(ctx)
             ) {
                 // sebelumnya loop berhenti walau pemanasan gagal, jadi tidak pernah dicoba lagi
                 val ok = withContext(Dispatchers.IO) { PemanasanVideo.panaskan(ctx, jalurBerikut) }

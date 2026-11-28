@@ -86,7 +86,7 @@ internal fun Kerangka(modifier: Modifier = Modifier) {
     )
     // geser dibaca DI DALAM drawBehind (fase gambar): shimmer berjalan tanpa merekomposisi
     // Box ini di setiap frame, jadi puluhan placeholder poster tidak membebani thread utama.
-    val warnaKerangka = remember { listOf(Kartu, Kartu2, Kartu) }
+    val warnaKerangka = remember(Kartu, Kartu2) { listOf(Kartu, Kartu2, Kartu) }
     Box(
         modifier.drawBehind {
             drawRect(

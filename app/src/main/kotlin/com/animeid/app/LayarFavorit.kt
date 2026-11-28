@@ -59,7 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal val HatiFavorit = Zamrud
+internal val HatiFavorit: androidx.compose.ui.graphics.Color get() = Zamrud
 
 @Composable
 internal fun KartuFavorit(

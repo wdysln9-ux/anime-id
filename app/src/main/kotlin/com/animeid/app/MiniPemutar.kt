@@ -129,7 +129,16 @@ internal fun MiniIsi(
                     true,
                 ).setHandleAudioBecomingNoisy(true)
                 .build()
-                .apply { setPlaybackSpeed(prefs(ctx).getFloat("kecepatan", 1f)) }
+                .apply {
+                    setPlaybackSpeed(prefs(ctx).getFloat("kecepatan", 1f))
+                    if (Setelan.hematAktif(ctx)) {
+                        trackSelectionParameters =
+                            trackSelectionParameters
+                                .buildUpon()
+                                .setMaxVideoSize(Int.MAX_VALUE, 480)
+                                .build()
+                    }
+                }
         }
 
     fun muat(

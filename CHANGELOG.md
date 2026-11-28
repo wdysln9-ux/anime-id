@@ -3,6 +3,19 @@
 Semua perubahan penting proyek ini dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
+## [Belum dirilis]
+
+### Ditambahkan
+- Kartu statistik di layar Akun (waktu menonton 7 hari, episode, disimpan, unduhan), tampil setelah masuk.
+
+### Diubah
+- Tombol Keluar pindah ke dalam kartu profil.
+- Menu Bantuan pindah ke bawah Cache.
+
+### Dihapus
+- Kartu dan halaman Premium.
+- Menu dan halaman Tentang.
+
 ## [1.0.0] - 2026-11-27
 
 ### Ditambahkan

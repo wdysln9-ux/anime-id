@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.App" parent="android:Theme.Material.NoActionBar">
+    <!-- Item dasar dipakai bersama; v29 dan v31 hanya menambah yang berbeda -->
+    <style name="Base.Theme.App" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/latar_app</item>
         <item name="android:colorBackground">@color/latar_app</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+    <style name="Theme.App" parent="Base.Theme.App" />
     <!-- Tema layar pembuka: latar gelap + huruf A, lalu pindah ke Theme.App -->
     <style name="Theme.App.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/latar_app</item>

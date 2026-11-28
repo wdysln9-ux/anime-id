@@ -125,14 +125,30 @@ fun Gambar(
                 .denganHeaderAnime()
                 .build()
         }
+    // Gambar yang sudah ada di cache (mis. banner hasil pramuat) tiba dalam hitungan frame.
+    // Kalau dipaksa fade dari placeholder berwarna, yang terlihat adalah kilatan: warna acak
+    // lalu gambar terang "meletup". Jadi: tiba cepat -> langsung tampil (snap); placeholder
+    // berwarna baru muncul bila gambar memang belum datang setelah jeda singkat.
+    val waktuMulai = remember(url, ulangKe) { System.nanoTime() }
+    var langsungTampil by remember(url, ulangKe) { mutableStateOf(false) }
+    var placeholderSiap by remember(url, ulangKe) { mutableStateOf(false) }
+    LaunchedEffect(url, ulangKe) {
+        delay(140)
+        placeholderSiap = true
+    }
     Box(modifier.background(Kartu)) {
         val alfa by androidx.compose.animation.core.animateFloatAsState(
             if (berhasil) 1f else 0f,
-            androidx.compose.animation.core
-                .tween(380),
+            if (langsungTampil) {
+                androidx.compose.animation.core
+                    .snap()
+            } else {
+                androidx.compose.animation.core
+                    .tween(380)
+            },
             label = "muncul",
         )
-        if (alfa < 1f) {
+        if (alfa < 1f && placeholderSiap) {
             // placeholder warna: rona tetap per gambar (dari url), shimmer tipis di atasnya
             val hue = (url.hashCode() and 0x7fffffff) % 360
             Box(
@@ -169,7 +185,11 @@ fun Gambar(
             contentScale = ContentScale.Crop,
             alignment = androidx.compose.ui.BiasAlignment(fokusX, 0f),
             onState = { st ->
-                berhasil = st is AsyncImagePainter.State.Success
+                val sukses = st is AsyncImagePainter.State.Success
+                if (sukses && !berhasil) {
+                    langsungTampil = System.nanoTime() - waktuMulai < 140_000_000L
+                }
+                berhasil = sukses
                 gagalGambar = st is AsyncImagePainter.State.Error
             },
         )

@@ -54,9 +54,8 @@ Versi dependensi terpusat di `gradle/libs.versions.toml`.
 ## Arsitektur
 
 Aplikasi memakai satu Activity (`MainActivity`) + Jetpack Compose.
-Saat ini belum ada ViewModel/Repository dan kode masih dalam satu berkas besar
-— pemecahan struktur bertahap sedang dikerjakan (lihat `PANDUAN-PROYEK.md`
-untuk peta kode).
+Kode sudah dipecah per layar/tanggung jawab (lihat "Struktur proyek"). Belum ada
+ViewModel/Repository; itu langkah berikutnya.
 
 ## Cara build
 
@@ -95,7 +94,13 @@ Ada juga build malam harian (03:00 WIB), pemindaian keamanan CodeQL
 
 ## Struktur proyek
 
-- `app/src/main/kotlin/com/animeid/app/MainActivity.kt` — seluruh layar dan pemutar
+- `app/src/main/kotlin/com/animeid/app/` — kode aplikasi, dipecah per berkas:
+  - `MainActivity.kt` (Activity), `Aplikasi.kt` (akar + navigasi), `AnimeIdApp.kt` (Application, cache Coil)
+  - `LayarBeranda.kt`, `LayarJadwal.kt`, `LayarFavorit.kt`, `LayarUnduhan.kt`, `LayarAkun.kt`, `LayarDetail.kt`, `LayarPutar.kt`
+  - `Pemutar.kt`, `MiniPemutar.kt` (ExoPlayer, PiP), `UmpanBalikLompat.kt`, `Komentar.kt`
+  - `Katalog.kt` (model + sumber katalog), `Pengunduh.kt`, `Penyimpanan.kt` (SharedPreferences), `SinkronAkun.kt`, `Jaringan.kt`
+  - `Tema.kt`, `Komponen.kt`, `Ikon.kt`, `Keadaan.kt`, `PembantuLabel.kt`, `PembantuWaktu.kt`, `StatistikTonton.kt`
+- `app/src/main/baseline-prof.txt` — Baseline Profile
 - `app/src/main/kotlin/com/animeid/app/JsonAman.kt` — pembaca JSON katalog yang aman
 - `app/build.gradle.kts` — konfigurasi modul aplikasi
 - `build.gradle.kts` — konfigurasi root (AGP, Kotlin)

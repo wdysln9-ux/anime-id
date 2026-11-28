@@ -1595,6 +1595,7 @@ private fun simpanProgres(
     val set = baru.map { "${it.idJudul}|${it.indeksEpisode}|${it.posisi}|${it.durasi}|${it.waktu}" }.toSet()
     prefs(ctx).edit().putStringSet("lanjut", set).apply()
     catatRiwayat(ctx, pr.idJudul)
+    StatistikTonton.catat(ctx, pr.idJudul, pr.indeksEpisode, pr.posisi, pr.durasi)
 }
 
 // ===== Riwayat tontonan (semua judul yang pernah diputar, gaya aplikasi populer) =====
@@ -5284,7 +5285,7 @@ fun LayarAkun(
         }
     }
 
-    // Halaman turunan menu Akun (Tentang, Bantuan, Pengaturan). Pengaturan masih halaman
+    // Halaman turunan menu Akun (Bantuan, Pengaturan). Pengaturan masih halaman
     // kosong; isinya menyusul.
     var halaman by rememberSaveable { mutableStateOf<String?>(null) }
     // Beri tahu induk supaya navbar bawah disembunyikan selama halaman terbuka
@@ -5365,6 +5366,21 @@ fun LayarAkun(
                         Text("Belum masuk", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Teks)
                     }
                 }
+                if (masuk) {
+                    Spacer(Modifier.width(10.dp))
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(1.dp, Garis, RoundedCornerShape(12.dp))
+                            .clickable { keluar() }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Ikon("keluar", Modifier.size(16.dp), Redup)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Keluar", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Redup, maxLines = 1)
+                    }
+                }
             }
             if (!masuk) {
                 Spacer(Modifier.height(12.dp))
@@ -5402,96 +5418,17 @@ fun LayarAkun(
                     )
                 }
             }
-            Spacer(Modifier.height(24.dp))
-            // Kartu tawaran Premium
-            val bentukPremium = RoundedCornerShape(22.dp)
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .clip(bentukPremium)
-                    .background(Brush.linearGradient(listOf(Kartu2, Kartu)))
-                    .border(
-                        1.dp,
-                        Brush.linearGradient(listOf(Aksen.copy(alpha = 0.7f), Garis, Zamrud.copy(alpha = 0.4f))),
-                        bentukPremium,
-                    ).clickable { halaman = "Premium" },
-            ) {
-                // cahaya emas lembut di pojok kanan atas
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.radialGradient(
-                                listOf(Aksen.copy(alpha = 0.20f), Color.Transparent),
-                                center = Offset(Float.POSITIVE_INFINITY, 0f),
-                                radius = 520f,
-                            ),
-                        ),
-                )
-                Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier
-                                .size(50.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Brush.linearGradient(listOf(Aksen, AksenGelap))),
-                            contentAlignment = Alignment.Center,
-                        ) { Ikon("mahkota", Modifier.size(27.dp), DiAtasAksen) }
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Premium", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Teks, maxLines = 1)
-                            Spacer(Modifier.height(2.dp))
-                            Text("Nonton tanpa iklan", fontSize = 13.sp, color = Redup, maxLines = 1)
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            "Langganan",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DiAtasAksen,
-                            modifier =
-                                Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(Brush.linearGradient(listOf(Aksen, AksenGelap)))
-                                    .padding(horizontal = 18.dp, vertical = 9.dp),
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(24.dp))
-            JudulMenu("Dukungan")
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Kartu),
-            ) {
-                BarisMenu("cari", "Tentang") { halaman = "Tentang" }
-                GarisMenu()
-                BarisMenu("kirim", "Bantuan") { halaman = "Bantuan" }
-            }
+            // Statistik hanya tampil setelah masuk
             if (masuk) {
-                Spacer(Modifier.height(28.dp))
-                Text(
-                    "Keluar",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MerahLembut,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Kartu)
-                            .clickable { keluar() }
-                            .padding(vertical = 16.dp),
+                Spacer(Modifier.height(24.dp))
+                KartuStatistik(
+                    ringkasan = remember { StatistikTonton.ringkasan(ctx) },
+                    disimpan = remember { bacaFavorit(ctx).size },
+                    diunduh = remember { Pengunduh.daftar(ctx).size },
                 )
             }
             // Pengaturan selalu paling bawah
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
             JudulMenu("Lainnya")
             Column(
                 Modifier
@@ -5502,6 +5439,8 @@ fun LayarAkun(
             ) {
                 BarisMenu("sampah", "Cache") { bersihkanCache() }
                 GarisMenu()
+                BarisMenu("kirim", "Bantuan") { halaman = "Bantuan" }
+                GarisMenu()
                 BarisMenu("geser", "Pengaturan") { halaman = "Pengaturan" }
             }
         }
@@ -5509,11 +5448,131 @@ fun LayarAkun(
         if (h != null) {
             when (h) {
                 "Bantuan" -> HalamanBantuan(onKembali = { halaman = null })
-                "Tentang" -> HalamanTentang(onKembali = { halaman = null })
-                "Premium" -> HalamanPremium(onKembali = { halaman = null })
                 else -> HalamanKosong(h, onKembali = { halaman = null })
             }
         }
+    }
+}
+
+// Kartu statistik di layar Akun: waktu menonton 7 hari + tiga ringkasan.
+@Composable
+private fun KartuStatistik(
+    ringkasan: RingkasanStatistik,
+    disimpan: Int,
+    diunduh: Int,
+) {
+    val (angka, satuan) = StatistikTonton.fmtDurasi(ringkasan.msMinggu)
+    val puncak = (ringkasan.perHari.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    val tinggiMaks = 64.dp
+    Row(
+        Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text("Statistik", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Samar)
+        Text("7 hari terakhir", fontSize = 12.sp, color = Samar)
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Kartu)
+            .border(1.dp, Garis, RoundedCornerShape(20.dp))
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text("Waktu menonton", fontSize = 13.sp, color = Redup)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(angka, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Teks)
+                    Spacer(Modifier.width(6.dp))
+                    Text(satuan, fontSize = 14.sp, color = Redup, modifier = Modifier.padding(bottom = 6.dp))
+                }
+            }
+            val persen = ringkasan.perubahanPersen
+            if (persen != null) {
+                val naik = persen >= 0
+                val warna = if (naik) Zamrud else MerahLembut
+                Text(
+                    (if (naik) "+" else "") + persen + "%",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = warna,
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(warna.copy(alpha = 0.14f))
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(
+            Modifier.fillMaxWidth().height(tinggiMaks),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            ringkasan.perHari.forEachIndexed { i, ms ->
+                val hariIni = i == ringkasan.perHari.lastIndex
+                val tinggi = (tinggiMaks * (ms.toFloat() / puncak)).coerceAtLeast(6.dp)
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(tinggi)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(
+                            when {
+                                hariIni -> Zamrud
+                                ms > 0L -> Zamrud.copy(alpha = 0.35f)
+                                else -> Zamrud.copy(alpha = 0.12f)
+                            },
+                        ),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ringkasan.labelHari.forEachIndexed { i, h ->
+                val hariIni = i == ringkasan.labelHari.lastIndex
+                Text(
+                    h,
+                    fontSize = 11.sp,
+                    fontWeight = if (hariIni) FontWeight.Bold else FontWeight.Normal,
+                    color = if (hariIni) Zamrud else Samar,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            UbinStatistik("putar", ringkasan.episode, "Episode", Modifier.weight(1f))
+            UbinStatistik("markah", disimpan, "Disimpan", Modifier.weight(1f))
+            UbinStatistik("unduhan", diunduh, "Unduhan", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun UbinStatistik(
+    ikon: String,
+    nilai: Int,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Latar)
+            .padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Ikon(ikon, Modifier.size(20.dp), Zamrud)
+        Spacer(Modifier.height(4.dp))
+        Text(nilai.toString(), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Teks, maxLines = 1)
+        Text(label, fontSize = 11.sp, color = Samar, maxLines = 1)
     }
 }
 
@@ -5694,134 +5753,6 @@ private fun HalamanBantuan(onKembali: () -> Unit) {
                 }
             }
         }
-    }
-}
-
-// ================= Tentang =================
-private val DaftarPustaka =
-    listOf(
-        "Jetpack Compose",
-        "Media3 ExoPlayer",
-        "Coil",
-        "Haze",
-        "Firebase",
-        "Kotlinx Serialization",
-        "WorkManager",
-    )
-
-@Composable
-private fun HalamanTentang(onKembali: () -> Unit) {
-    val ctx = LocalContext.current
-    BackHandler { onKembali() }
-    val versi =
-        remember {
-            try {
-                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "-"
-            } catch (e: Exception) {
-                "-"
-            }
-        }
-    var dialogPustaka by remember { mutableStateOf(false) }
-    var dialogSumber by remember { mutableStateOf(false) }
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .zIndex(2f)
-            .background(Latar)
-            .statusBarsPadding(),
-    ) {
-        BilahHalaman("Tentang", onKembali)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            Spacer(Modifier.height(8.dp))
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Kartu)
-                    .padding(vertical = 26.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Row {
-                    Text("Anime", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Teks)
-                    Text(".id", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Zamrud)
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Versi $versi",
-                    fontSize = 13.sp,
-                    color = Redup,
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Latar).padding(horizontal = 14.dp, vertical = 5.dp),
-                )
-            }
-            Spacer(Modifier.height(22.dp))
-            JudulMenu("Informasi")
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Kartu),
-            ) {
-                BarisMenu("bintang", "Sumber data") { dialogSumber = true }
-                GarisMenu()
-                BarisMenu("markah", "Pustaka yang dipakai") { dialogPustaka = true }
-            }
-            Spacer(Modifier.height(20.dp))
-            Text(
-                "© 2026 Anime.id",
-                fontSize = 13.sp,
-                color = Redup,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-    if (dialogSumber) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { dialogSumber = false },
-            containerColor = Kartu,
-            title = { Text("Sumber data", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Teks) },
-            text = {
-                Column {
-                    listOf(
-                        "Katalog judul dan episode" to "Anime.id",
-                        "Poster dan banner" to "Anime.id",
-                        "Jadwal rilis" to "AniList",
-                    ).forEachIndexed { i, (label, nilai) ->
-                        if (i > 0) Spacer(Modifier.height(14.dp))
-                        Text(label, fontSize = 13.sp, color = Samar)
-                        Spacer(Modifier.height(2.dp))
-                        Text(nilai, fontSize = 15.sp, color = Teks)
-                    }
-                }
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { dialogSumber = false }) {
-                    Text("Tutup", color = Zamrud)
-                }
-            },
-        )
-    }
-    if (dialogPustaka) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { dialogPustaka = false },
-            containerColor = Kartu,
-            title = { Text("Pustaka yang dipakai", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Teks) },
-            text = {
-                Column {
-                    DaftarPustaka.forEach {
-                        Text(it, fontSize = 15.sp, color = Redup, modifier = Modifier.padding(vertical = 4.dp))
-                    }
-                }
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { dialogPustaka = false }) {
-                    Text("Tutup", color = Zamrud)
-                }
-            },
-        )
     }
 }
 
@@ -9581,4 +9512,3 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 }
-

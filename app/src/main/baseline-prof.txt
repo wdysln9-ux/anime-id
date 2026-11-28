@@ -1,0 +1,7 @@
+# Baseline Profile Anime.id.
+# Memberi tahu ART untuk mengompilasi kode aplikasi lebih dulu (AOT) saat dipasang,
+# sehingga layar pertama dan transisi pertama tidak berjalan lewat interpreter (patah-patah).
+# Aturan ini memakai wildcard (R8/AGP menerjemahkannya saat build release).
+# Untuk profil yang lebih presisi, hasilkan dengan Macrobenchmark lalu ganti isi berkas ini.
+HSPLcom/animeid/app/**;->**(**)**
+Lcom/animeid/app/**;

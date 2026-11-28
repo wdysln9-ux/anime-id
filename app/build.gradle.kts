@@ -67,7 +67,6 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
-    implementation(libs.compose.ui.tooling.preview)
     implementation(libs.credentials)
     implementation(libs.credentials.play.services.auth)
     implementation(libs.googleid)
@@ -80,6 +79,8 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.core.splashscreen)
+    // memasang Baseline Profile (src/main/baseline-prof.txt) saat pertama dibuka, juga untuk APK di luar Play Store
+    implementation(libs.profileinstaller)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)

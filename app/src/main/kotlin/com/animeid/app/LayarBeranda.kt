@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -688,8 +689,9 @@ fun LayarBeranda(
                 }
                 if (modeCari) {
                     item {
+                        val bentukCari = RoundedCornerShape(22.dp)
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 2.dp),
+                            Modifier.fillMaxWidth().padding(start = 8.dp, end = 18.dp, top = 2.dp, bottom = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(
@@ -699,19 +701,19 @@ fun LayarBeranda(
                                 },
                                 contentAlignment = Alignment.Center,
                             ) { Ikon("kembali", Modifier.size(21.dp), Redup) }
-                            Spacer(Modifier.width(6.dp))
                             Row(
                                 Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .height(42.dp)
+                                    .clip(bentukCari)
                                     .background(Kartu)
-                                    .border(1.dp, Garis, RoundedCornerShape(20.dp))
-                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                    .border(1.dp, if (kueri.isNotEmpty()) Zamrud.copy(alpha = 0.55f) else Garis, bentukCari)
+                                    .padding(start = 14.dp, end = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Ikon("cari", Modifier.size(18.dp), Samar)
+                                Ikon("cari", Modifier.size(18.dp), if (kueri.isNotEmpty()) Zamrud else Samar)
                                 Spacer(Modifier.width(9.dp))
-                                Box(Modifier.weight(1f)) {
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                                     if (kueri.isEmpty()) Text("Cari anime\u2026", fontSize = 14.sp, color = Samar)
                                     BasicTextField(
                                         value = kueri,
@@ -722,62 +724,22 @@ fun LayarBeranda(
                                         modifier = Modifier.fillMaxWidth().focusRequester(fokusCari),
                                     )
                                 }
+                                if (kueri.isNotEmpty()) {
+                                    Box(
+                                        Modifier.size(32.dp).clip(CircleShape).clickable { kueri = "" },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        // tombol hapus: ikon "tambah" diputar 45 derajat
+                                        Ikon("tambah", Modifier.size(18.dp).graphicsLayer { rotationZ = 45f }, Redup)
+                                    }
+                                }
                             }
                         }
                     }
                     if (kueri.isBlank()) {
-                        if (trending.isNotEmpty()) {
-                            item {
-                                Spacer(Modifier.height(10.dp))
-                                JudulBagian("Pencarian Populer", Modifier.padding(horizontal = 18.dp))
-                                Spacer(Modifier.height(6.dp))
-                            }
-                            items(
-                                trending.take(10).withIndex().toList(),
-                                key = { it.value.id },
-                                contentType = { "trendingBesar" },
-                            ) { (i, j) ->
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 18.dp, vertical = 5.dp)
-                                        .clickable { onDetail(j) },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        "${i + 1}",
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Zamrud,
-                                        modifier = Modifier.width(30.dp),
-                                    )
-                                    Box(Modifier.width(46.dp).aspectRatio(0.70f).clip(RoundedCornerShape(8.dp))) {
-                                        Gambar(j.poster, Modifier.fillMaxSize())
-                                    }
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            rapikanJudul(j.judul),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Teks,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        val ket = keteranganEpisode(j)
-                                        if (ket != null) {
-                                            Spacer(Modifier.height(2.dp))
-                                            Text(ket, fontSize = 12.sp, color = Redup)
-                                        }
-                                    }
-                                    ChipSkor(j.skor)
-                                }
-                            }
-                        }
+                        // chip genre ringkas tepat di bawah kolom cari
                         item {
                             Spacer(Modifier.height(10.dp))
-                            JudulBagian("Jelajahi Genre", Modifier.padding(horizontal = 18.dp))
-                            Spacer(Modifier.height(12.dp))
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 18.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -787,27 +749,103 @@ fun LayarBeranda(
                                         g,
                                         modifier =
                                             Modifier
-                                                .clip(RoundedCornerShape(20.dp))
-                                                .background(Kartu)
-                                                .border(1.dp, Garis, RoundedCornerShape(20.dp))
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(Zamrud.copy(alpha = 0.10f))
+                                                .border(1.dp, Zamrud.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
                                                 .clickable {
                                                     asalCari = true
                                                     penuh = g
                                                     modeCari = false
                                                     kueri = ""
-                                                }.padding(horizontal = 16.dp, vertical = 9.dp),
-                                        fontSize = 13.sp,
+                                                }.padding(horizontal = 14.dp, vertical = 7.dp),
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = Teks,
                                     )
                                 }
                             }
                         }
+                        // Pencarian Populer: kisi 2 kolom ringkas, 8 judul berperingkat
+                        if (trending.isNotEmpty()) {
+                            item {
+                                Spacer(Modifier.height(16.dp))
+                                JudulBagian("Pencarian Populer", Modifier.padding(horizontal = 18.dp))
+                                Spacer(Modifier.height(10.dp))
+                            }
+                            val bentukTile = RoundedCornerShape(14.dp)
+                            items(
+                                trending
+                                    .take(8)
+                                    .withIndex()
+                                    .toList()
+                                    .chunked(2),
+                                key = { it.first().value.id },
+                                contentType = { "trendingTile" },
+                            ) { pasang ->
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    pasang.forEach { (i, j) ->
+                                        Row(
+                                            Modifier
+                                                .weight(1f)
+                                                .height(66.dp)
+                                                .clip(bentukTile)
+                                                .background(Kartu)
+                                                .clickable { onDetail(j) }
+                                                .padding(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Box(Modifier.width(40.dp).fillMaxHeight().clip(RoundedCornerShape(9.dp))) {
+                                                Gambar(j.poster, Modifier.fillMaxSize())
+                                                Text(
+                                                    "${i + 1}",
+                                                    modifier =
+                                                        Modifier
+                                                            .align(Alignment.TopStart)
+                                                            .clip(RoundedCornerShape(bottomEnd = 8.dp))
+                                                            .background(Zamrud)
+                                                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = DiAtasZamrud,
+                                                )
+                                            }
+                                            Spacer(Modifier.width(9.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    rapikanJudul(j.judul),
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = Teks,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    lineHeight = 15.sp,
+                                                )
+                                                Spacer(Modifier.height(3.dp))
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    if (j.skor > 0.0) {
+                                                        Ikon("bintang", Modifier.size(10.dp), BintangW, terisi = true)
+                                                        Spacer(Modifier.width(3.dp))
+                                                        Text(fmtSkor(j.skor), fontSize = 11.sp, color = Redup)
+                                                        Text("  \u2022  ", fontSize = 11.sp, color = Samar)
+                                                    }
+                                                    Text(tipeJudul(j), fontSize = 11.sp, color = Redup, maxLines = 1)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    repeat(2 - pasang.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                            }
+                        }
                         // Baris poster per genre (gaya aplikasi populer) — ditempatkan di
                         // halaman pencarian atas perintah pengguna 2026-11-23, bukan di beranda.
-                        items(genreBersih.take(6), key = { "baris-$it" }, contentType = { "barisGenre" }) { g ->
+                        items(genreBersih.take(4), key = { "baris-$it" }, contentType = { "barisGenre" }) { g ->
                             Column {
-                                Spacer(Modifier.height(20.dp))
+                                Spacer(Modifier.height(18.dp))
                                 JudulBagian(
                                     g,
                                     Modifier.padding(horizontal = 18.dp),
@@ -829,50 +867,9 @@ fun LayarBeranda(
                                             .sortedByDescending { it.skor }
                                             .take(10)
                                     items(isiGenre, key = { it.id }, contentType = { "posterGenre" }) { j ->
-                                        KartuPoster(j, onKlik = { onDetail(j) }, modifier = Modifier.width(118.dp))
+                                        KartuPoster(j, onKlik = { onDetail(j) }, modifier = Modifier.width(104.dp))
                                     }
                                 }
-                            }
-                        }
-                        if (trending.isNotEmpty()) {
-                            item {
-                                Spacer(Modifier.height(20.dp))
-                                JudulBagian("Sedang Trending", Modifier.padding(horizontal = 18.dp))
-                                Spacer(Modifier.height(4.dp))
-                            }
-                        }
-                        items(trending.take(5), key = { it.id }, contentType = { "trendingKartu" }) { j ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onDetail(j) }
-                                    .padding(horizontal = 18.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(Modifier.width(46.dp).height(62.dp).clip(RoundedCornerShape(9.dp))) {
-                                    Gambar(j.poster, Modifier.fillMaxSize())
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        rapikanJudul(j.judul),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Teks,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        listOfNotNull(
-                                            j.genres.firstOrNull(),
-                                            if (j.tahun > 0) "${j.tahun}" else null,
-                                        ).joinToString(" • "),
-                                        fontSize = 12.sp,
-                                        color = Redup,
-                                    )
-                                }
-                                ChipSkor(j.skor)
                             }
                         }
                     } else if (hasilCari.isEmpty()) {
@@ -886,7 +883,7 @@ fun LayarBeranda(
                     } else {
                         item {
                             Spacer(Modifier.height(8.dp))
-                            JudulBagian("Hasil Pencarian", Modifier.padding(horizontal = 18.dp))
+                            JudulBagian("Hasil (${hasilCari.size})", Modifier.padding(horizontal = 18.dp))
                             Spacer(Modifier.height(12.dp))
                         }
                         items(barisHasilCari, key = { baris -> baris.first().id }, contentType = { "barisHasil" }) { baris ->

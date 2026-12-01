@@ -1264,16 +1264,7 @@ fun LayarBeranda(
                 var notifAktif by remember { mutableStateOf(true) }
                 DisposableEffect(Unit) {
                     fun cek() {
-                        notifAktif =
-                            try {
-                                (
-                                    ctx.getSystemService(
-                                        Context.NOTIFICATION_SERVICE,
-                                    ) as android.app.NotificationManager
-                                ).areNotificationsEnabled()
-                            } catch (e: Exception) {
-                                true
-                            }
+                        notifAktif = izinNotifAktif(ctx)
                     }
                     cek()
                     val pemilik = (ctx as? android.app.Activity) as? androidx.lifecycle.LifecycleOwner

@@ -251,11 +251,17 @@ internal fun buatPalet(
 }
 
 // ================= Pengaturan: izin =================
+// Aktif hanya bila sakelar aplikasi menyala DAN channel "Rilis Baru" tidak dimatikan.
 internal fun izinNotifAktif(ctx: Context): Boolean =
     try {
-        androidx.core.app.NotificationManagerCompat
-            .from(ctx)
-            .areNotificationsEnabled()
+        val appOk =
+            androidx.core.app.NotificationManagerCompat
+                .from(ctx)
+                .areNotificationsEnabled()
+        val kanal =
+            (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager)
+                .getNotificationChannel(CHANNEL_KABAR)
+        appOk && (kanal == null || kanal.importance != android.app.NotificationManager.IMPORTANCE_NONE)
     } catch (e: Exception) {
         true
     }
@@ -646,4 +652,3 @@ private fun BarisIzin(
         )
     }
 }
-

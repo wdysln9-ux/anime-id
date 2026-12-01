@@ -18,6 +18,13 @@ import okio.Path.Companion.toOkioPath
 class AnimeIdApp :
     Application(),
     SingletonImageLoader.Factory {
+    override fun onCreate() {
+        super.onCreate()
+        // channel dibuat sekali di sini supaya "Rilis Baru" sudah muncul di pengaturan sistem
+        // sebelum kabar pertama terkirim
+        siapkanChannelKabar(this)
+    }
+
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader
             .Builder(context)

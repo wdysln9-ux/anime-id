@@ -119,6 +119,28 @@ internal fun waktuRelatif(w: Long): String {
 
 internal const val CHANNEL_KABAR = "kabar_rilis_v2"
 
+// Idempoten: membuat channel hanya bila belum ada, sehingga pengaturan suara/getar
+// yang diubah pengguna tidak ikut ter-reset. Channel lama dibuang sekali.
+internal fun siapkanChannelKabar(ctx: Context) {
+    try {
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        // channel lama berprioritas biasa dan prioritasnya tidak bisa dinaikkan setelah dibuat -> ganti baru
+        if (nm.getNotificationChannel("kabar_episode") != null) nm.deleteNotificationChannel("kabar_episode")
+        if (nm.getNotificationChannel(CHANNEL_KABAR) == null) {
+            nm.createNotificationChannel(
+                android.app
+                    .NotificationChannel(
+                        CHANNEL_KABAR,
+                        "Rilis Baru",
+                        android.app.NotificationManager.IMPORTANCE_HIGH,
+                    ).apply { description = "Kabar judul dan episode baru di Anime.id" },
+            )
+        }
+    } catch (e: Exception) {
+        // abaikan
+    }
+}
+
 // jenis: 7001 episode baru, 7002 judul baru, 7003 sudah tayang. ID notifikasi dibuat
 // unik per kiriman (jenis + detik) supaya kabar yang belum dibuka tidak saling timpa.
 internal fun kirimKabar(
@@ -132,16 +154,7 @@ internal fun kirimKabar(
     simpanKabar(app, judulNotif, isi, idJudul) // kotak masuk selalu terisi, walau izin notifikasi ditolak
     try {
         val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
-        // channel lama berprioritas biasa dan prioritasnya tidak bisa dinaikkan setelah dibuat -> ganti baru
-        nm.deleteNotificationChannel("kabar_episode")
-        nm.createNotificationChannel(
-            android.app
-                .NotificationChannel(
-                    CHANNEL_KABAR,
-                    "Rilis Baru",
-                    android.app.NotificationManager.IMPORTANCE_HIGH,
-                ).apply { description = "Kabar judul dan episode baru di Anime.id" },
-        )
+        siapkanChannelKabar(app)
         val idUnik = jenis * 100000 + ((System.currentTimeMillis() / 1000) % 100000).toInt()
         val niat =
             android.content
@@ -170,7 +183,6 @@ internal fun kirimKabar(
                         .BigTextStyle()
                         .bigText(isi),
                 ).setContentIntent(pi)
-                .setGroup("kabar_rilis")
                 .setAutoCancel(true)
                 .build()
         nm.notify(idUnik, notif)
@@ -204,6 +216,8 @@ internal fun periksaKabarEpisodeLangsung(ctx: Context) {
         }
         val judulBaru = ArrayList<Judul>()
         val epBaru = ArrayList<Judul>()
+        // judul yang dipasangi pengingat dikabari lewat "Sudah tayang!" saja (tanpa kabar ganda)
+        val pengingat = p.getStringSet("pengingat", emptySet()) ?: emptySet()
         // Potret baru = potret lama DIGABUNG katalog sekarang (jumlah episode diambil yang
         // terbesar, id yang hilang sementara tetap diingat). Katalog yang sesaat kurang
         // lengkap (mis. cermin lain) jadi tidak memicu "judul/episode baru" palsu sesudahnya.
@@ -214,9 +228,16 @@ internal fun periksaKabarEpisodeLangsung(ctx: Context) {
             oBaru.put(j.id, "${j.segar}|${maxOf(j.jumlahTercatat, dulu?.second ?: 0)}")
             if (teksLama == null) continue
             if (dulu == null) {
-                judulBaru.add(j)
+                // judul "Segera Tayang" (0 episode) belum dikabari; dikabari begitu episodenya ada
+                if (j.jumlahTercatat > 0) judulBaru.add(j)
             } else if (j.jumlahTercatat > dulu.second) {
-                epBaru.add(j)
+                if (j.id in pengingat) {
+                    // ditangani kabar "Sudah tayang!" di bawah
+                } else if (dulu.second == 0) {
+                    judulBaru.add(j) // dari belum tayang jadi tayang = judul baru rilis
+                } else {
+                    epBaru.add(j)
+                }
             }
         }
         if (judulBaru.isNotEmpty()) {
@@ -241,7 +262,6 @@ internal fun periksaKabarEpisodeLangsung(ctx: Context) {
         }
         // Pengingat judul belum tayang: judul yang dipasangi lonceng dan kini
         // sudah punya episode -> kabari penunggunya, lalu lepas pengingatnya.
-        val pengingat = p.getStringSet("pengingat", emptySet()) ?: emptySet()
         if (pengingat.isNotEmpty() && teksLama != null) {
             val tayang = KatalogSumber.daftar.filter { it.id in pengingat && it.jumlahEpisode > 0 }
             if (tayang.isNotEmpty()) {

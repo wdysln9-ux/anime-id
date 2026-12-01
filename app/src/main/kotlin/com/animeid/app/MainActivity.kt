@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
         // tapi dijaga flag `jalan` jadi tidak dobel.
         KonfigPabrik.berkas = java.io.File(applicationContext.filesDir, "pabrik_cache.json")
         KatalogSumber.muatLatar()
-        // izin pemberitahuan (Android 13+): untuk kabar episode baru judul favorit
+        // izin pemberitahuan (Android 13+): untuk kabar judul dan episode baru
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED &&
             !prefs(this).getBoolean("izin_notif_ditanya", false)

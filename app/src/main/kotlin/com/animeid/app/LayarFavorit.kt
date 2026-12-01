@@ -165,7 +165,22 @@ fun LayarFavorit(
                 else -> disaring
             }
         }
-    LaunchedEffect(segmen, urut) { statusList.scrollToItem(0) }
+    // ke atas hanya saat segmen/urutan benar-benar berubah, bukan tiap layar ini masuk lagi
+    var kunciTerakhir by rememberSaveable { mutableStateOf(segmen * 10 + urut) }
+    LaunchedEffect(segmen, urut) {
+        if (kunciTerakhir != segmen * 10 + urut) {
+            kunciTerakhir = segmen * 10 + urut
+            statusList.scrollToItem(0)
+        }
+    }
+    // ketuk ikon Favorit saat sudah di halaman ini = gulir ke atas
+    var ketukTerakhir by remember { mutableStateOf(GulirAtas.favorit) }
+    LaunchedEffect(GulirAtas.favorit) {
+        if (GulirAtas.favorit != ketukTerakhir) {
+            ketukTerakhir = GulirAtas.favorit
+            statusList.animateScrollToItem(0)
+        }
+    }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 14.dp)) {
             Text("Daftar Favorit", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Teks, letterSpacing = (-0.5).sp)

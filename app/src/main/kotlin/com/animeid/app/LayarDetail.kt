@@ -434,7 +434,7 @@ fun LayarDetail(
                     }
                 }
             }
-            items(j.episodes.indices.toList(), key = { it }, contentType = { "episode" }) { idx ->
+            items(j.episodes.size, key = { it }, contentType = { "episode" }) { idx ->
                 val ep = j.episodes[idx]
                 Row(
                     Modifier

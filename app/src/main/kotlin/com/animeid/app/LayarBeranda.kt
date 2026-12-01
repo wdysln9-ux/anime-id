@@ -287,6 +287,7 @@ fun LayarBeranda(
                 .mapNotNull { (id, w) -> daftar.firstOrNull { it.id == id }?.let { j -> j to w } }
         }
     val atas = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val barisHasilCari = remember(hasilCari) { hasilCari.chunked(3) }
     val pen = penuh
     // Daftar halaman penuh dihitung dari keadaan TERKINI (bukan salinan saat
     // tombol diketuk) — katalog yang masih terisi di latar ikut tampil.
@@ -313,6 +314,7 @@ fun LayarBeranda(
                     }
             else -> sudahTayang.filter { x -> pen in x.genres }.sortedByDescending { x -> x.skor }
         }
+    val barisDaftarPen = remember(daftarPen) { daftarPen.chunked(3) }
     val normal = !modeCari && pen == null
     // Beranda punya state gulir sendiri (posisinya utuh saat halaman penuh/pencarian dibuka);
     // halaman penuh & pencarian memakai state baru tiap dibuka, jadi mulai dari atas tanpa
@@ -320,6 +322,15 @@ fun LayarBeranda(
     val daftarBeranda = rememberLazyListState()
     val daftarLain = remember(pen, modeCari) { LazyListState() }
     val statusDaftar = if (pen != null || modeCari) daftarLain else daftarBeranda
+    // ketuk ikon Beranda saat sudah di halaman ini = gulir ke atas
+    val statusSaatIni by androidx.compose.runtime.rememberUpdatedState(statusDaftar)
+    var ketukTerakhir by remember { mutableStateOf(GulirAtas.beranda) }
+    LaunchedEffect(GulirAtas.beranda) {
+        if (GulirAtas.beranda != ketukTerakhir) {
+            ketukTerakhir = GulirAtas.beranda
+            statusSaatIni.animateScrollToItem(0)
+        }
+    }
     // Fade-in 200 ms tiap berganti Beranda <-> halaman penuh/pencarian. Animatable baru dibuat
     // SINKRON saat pen/modeCari berubah (alfa 0 sejak frame pertama), kecuali komposisi awal
     // supaya tidak dobel dengan transisi tab/Detail.
@@ -584,7 +595,7 @@ fun LayarBeranda(
                             Spacer(Modifier.height(12.dp))
                         }
                     }
-                    items(daftarPen.chunked(3), key = { baris -> baris.first().id }, contentType = { "barisPoster" }) { baris ->
+                    items(barisDaftarPen, key = { baris -> baris.first().id }, contentType = { "barisPoster" }) { baris ->
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 18.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -811,7 +822,7 @@ fun LayarBeranda(
                             JudulBagian("Hasil Pencarian", Modifier.padding(horizontal = 18.dp))
                             Spacer(Modifier.height(12.dp))
                         }
-                        items(hasilCari.chunked(3), key = { baris -> baris.first().id }, contentType = { "barisHasil" }) { baris ->
+                        items(barisHasilCari, key = { baris -> baris.first().id }, contentType = { "barisHasil" }) { baris ->
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 18.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -831,11 +842,20 @@ fun LayarBeranda(
                         val pager =
                             androidx.compose.foundation.pager
                                 .rememberPagerState(pageCount = { n })
-                        LaunchedEffect(n) {
+                        // Efek dimulai ulang tiap halaman berhenti di posisi baru (termasuk setelah
+                        // pengguna menggeser sendiri), jadi hitungan 5,5 dtk selalu dari awal.
+                        LaunchedEffect(n, pager.settledPage) {
                             if (n > 1) {
                                 while (true) {
                                     delay(5500)
-                                    pager.animateScrollToPage((pager.currentPage + 1) % n)
+                                    // jangan menimpa geseran jari
+                                    while (pager.isScrollInProgress) delay(150)
+                                    try {
+                                        pager.animateScrollToPage((pager.currentPage + 1) % n)
+                                    } catch (e: kotlinx.coroutines.CancellationException) {
+                                        // diambil alih jari: lanjut hanya bila efek ini sendiri masih aktif
+                                        if (coroutineContext[kotlinx.coroutines.Job]?.isActive != true) throw e
+                                    }
                                 }
                             }
                         }

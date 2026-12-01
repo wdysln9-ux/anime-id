@@ -136,7 +136,7 @@ object KonfigPabrik {
                 akar = JSONObject(h.teks)
                 siap = true
                 try {
-                    berkas?.writeText(h.teks)
+                    tulisAtomik(berkas, h.teks)
                 } catch (e: Exception) {
                 }
                 tulisEtag(berkas, h.url, h.etag)
@@ -276,7 +276,7 @@ object KatalogSumber {
                     teksTerakhir = teksIndeks
                     withContext(Dispatchers.IO) {
                         try {
-                            berkasIndeks()?.writeText(teksIndeks)
+                            tulisAtomik(berkasIndeks(), teksIndeks)
                         } catch (e: Exception) {
                         }
                         tulisEtag(berkasIndeks(), etagBaru.first, etagBaru.second)
@@ -373,20 +373,67 @@ object KatalogSumber {
 
     // Ambil berkas satu judul dari etalase (daftar episode + alamat putar),
     // lalu tukar entri ringkasnya di katalog dengan yang lengkap.
+    private fun berkasDetail(id: String): java.io.File? =
+        KonfigPabrik.berkas?.parentFile?.let { induk ->
+            val dir = java.io.File(induk, "detail_cache")
+            dir.mkdirs()
+            java.io.File(dir, id.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".json")
+        }
+
+    private fun bacaDetailDisk(
+        f: java.io.File?,
+        j: Judul,
+    ): Judul? =
+        try {
+            if (f != null && f.exists()) uraiJudul(f.readText(), j) else null
+        } catch (e: Exception) {
+            null
+        }
+
+    // Urutan: (1) salinan disk yang masih segar (< 3 menit) langsung dipakai; (2) semua
+    // cermin dibalap paralel dengan ETag (304 = salinan disk masih mutakhir); (3) bila
+    // jaringan gagal, salinan disk berapa pun umurnya dipakai, jadi judul yang pernah
+    // dibuka tetap bisa dibuka tanpa koneksi.
     suspend fun muatDetail(j: Judul): Judul? =
         withContext(Dispatchers.IO) {
-            for (dasar in KonfigPabrik.daftarDasarJudul()) {
-                val teks =
-                    try {
-                        ambilTeksUrl(dasar + j.id + ".json")
-                    } catch (e: Exception) {
-                        null
-                    } ?: continue
-                val lengkap = uraiJudul(teks, j) ?: continue
-                ganti(lengkap)
-                return@withContext lengkap
+            val berkasD = berkasDetail(j.id)
+            if (berkasD != null && berkasD.exists() &&
+                System.currentTimeMillis() - berkasD.lastModified() < 3 * 60_000L
+            ) {
+                bacaDetailDisk(berkasD, j)?.let {
+                    ganti(it)
+                    return@withContext it
+                }
             }
-            null
+            val urls = KonfigPabrik.daftarDasarJudul().map { it + j.id + ".json" }
+            val et = bacaEtag(berkasD)
+            var h = balapTeks(urls, et?.first, et?.second) { it.trimStart().startsWith("{") }
+            if (h == null && !(berkasD?.exists() ?: false)) {
+                // belum punya salinan: satu kali coba lagi (paket hilang sesaat)
+                kotlinx.coroutines.delay(700)
+                h = balapTeks(urls, null, null) { it.trimStart().startsWith("{") }
+            }
+            var lengkap: Judul? = null
+            if (h != null) {
+                if (h.teks == TIDAK_BERUBAH) {
+                    lengkap = bacaDetailDisk(berkasD, j)
+                    if (lengkap != null) {
+                        try {
+                            berkasD?.setLastModified(System.currentTimeMillis())
+                        } catch (e: Exception) {
+                        }
+                    }
+                } else {
+                    lengkap = uraiJudul(h.teks, j)
+                    if (lengkap != null) {
+                        tulisAtomik(berkasD, h.teks)
+                        tulisEtag(berkasD, h.url, h.etag)
+                    }
+                }
+            }
+            if (lengkap == null) lengkap = bacaDetailDisk(berkasD, j)
+            lengkap?.let { ganti(it) }
+            lengkap
         }
 
     private fun uraiJudul(

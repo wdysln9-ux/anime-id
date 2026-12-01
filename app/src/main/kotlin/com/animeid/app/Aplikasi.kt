@@ -485,7 +485,13 @@ fun Aplikasi() {
                                             )
                                         }
                                         tokenNav[0]++
-                                        if (it == tab && it == 1) JadwalRilis.ketukAtas++
+                                        if (it == tab) {
+                                            when (it) {
+                                                0 -> GulirAtas.beranda++
+                                                1 -> JadwalRilis.ketukAtas++
+                                                2 -> GulirAtas.favorit++
+                                            }
+                                        }
                                         tab = it
                                     }
                                 }

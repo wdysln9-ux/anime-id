@@ -193,6 +193,13 @@ internal fun kirimKabar(
 
 // Pemeriksaan bisa datang bersamaan dari layar (LaunchedEffect) dan dari Worker:
 // dikunci agar potret tidak dibaca ganda dan kabar tidak terkirim dua kali.
+
+/** Penghitung "ketuk ikon tab yang sedang aktif" -> layar menggulir ke atas. */
+internal object GulirAtas {
+    var beranda: Int by androidx.compose.runtime.mutableStateOf(0)
+    var favorit: Int by androidx.compose.runtime.mutableStateOf(0)
+}
+
 internal val kunciKabar = Any()
 
 internal fun periksaKabarEpisode(ctx: Context) {

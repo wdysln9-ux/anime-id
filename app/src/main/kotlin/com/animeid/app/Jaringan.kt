@@ -56,6 +56,28 @@ internal fun tulisEtag(
     }
 }
 
+// Tulis lewat berkas sementara lalu rename: proses mati di tengah menulis tidak
+// meninggalkan salinan setengah jadi (yang membuat buka-cepat hilang satu kali).
+internal fun tulisAtomik(
+    f: java.io.File?,
+    teks: String,
+) {
+    if (f == null) return
+    val tmp = java.io.File(f.path + ".tmp")
+    try {
+        tmp.writeText(teks)
+        if (!tmp.renameTo(f)) {
+            f.writeText(teks)
+            tmp.delete()
+        }
+    } catch (e: Exception) {
+        try {
+            tmp.delete()
+        } catch (x: Exception) {
+        }
+    }
+}
+
 internal fun hapusSalinan(f: java.io.File?) {
     try {
         f?.delete()

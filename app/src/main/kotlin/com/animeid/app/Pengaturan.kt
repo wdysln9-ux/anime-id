@@ -266,6 +266,15 @@ internal fun izinNotifAktif(ctx: Context): Boolean =
         true
     }
 
+// Cari LifecycleOwner dari Context Compose, termasuk bila dibungkus ContextWrapper
+// (cast langsung ke Activity diam-diam gagal pada pembungkus, lalu pengamat tak pernah terpasang).
+internal tailrec fun Context.cariPemilikSiklus(): androidx.lifecycle.LifecycleOwner? =
+    when (this) {
+        is androidx.lifecycle.LifecycleOwner -> this
+        is android.content.ContextWrapper -> baseContext.cariPemilikSiklus()
+        else -> null
+    }
+
 internal fun pipTersedia(ctx: Context): Boolean =
     Build.VERSION.SDK_INT >= 26 && ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 

@@ -6,10 +6,12 @@ ever run: open it in Android Studio (or run `gradle build`) and expect to adjust
 
 ## What it was generated with
 
-- Android Gradle plugin 8.13.0
-- Kotlin 2.4.0
-- Gradle 8.13, through the wrapper included here (`./gradlew build`; on Linux or
-  macOS run `chmod +x gradlew` first, since a zip keeps no executable bit)
+- Android Gradle plugin 8.13.0, Kotlin 2.4.0, Gradle 8.13 (versi saat ekspor)
+
+> Catatan: proyek ini sudah dinaikkan sejak ekspor — kini AGP 9.1.0, Kotlin 2.4.21 dan
+> Gradle 9.9.2 (lihat `gradle/libs.versions.toml` dan `gradle/wrapper/gradle-wrapper.properties`).
+> Pakai wrapper yang ada (`./gradlew build`; di Linux/macOS jalankan `chmod +x gradlew` dulu,
+> karena zip tidak menyimpan bit eksekusi).
 
 Kotlin is pinned to the version CodeAssist compiled this project with, so the sources
 build the same way there. It is newer than the D8/R8 this AGP bundles, which warns

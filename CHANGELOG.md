@@ -12,6 +12,18 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 - Tombol Keluar pindah ke dalam kartu profil.
 - Menu Bantuan pindah ke bawah Cache.
 
+### Diperbaiki
+- Halaman Notifikasi tidak lagi meneruskan ketukan ke poster Beranda di bawahnya.
+- Pengingat "Ingatkan Saya" tidak lagi memicu "Sudah tayang!" berulang: pelepasan pengingat kini ikut tersinkron, dan pengingat judul yang sudah lama tayang dibuang diam-diam.
+- Judul yang punya pengingat lalu dapat episode baru sekarang tetap dikabari "Episode baru".
+- Tanda "belum dibaca" bertahan saat Activity dibuat ulang, dan kabar yang masuk selagi halaman terbuka ikut ditandai.
+- Kotak masuk notifikasi aman dari balapan Worker vs. layar (kabar baru tidak hilang, status dibaca tidak tertimpa).
+- Teks kartu "Dan 2 judul lain…" kini "+2 judul lain…"; label grup "Minggu ini" menjadi "7 hari terakhir".
+- Key kartu notifikasi stabil (tidak lagi memakai indeks), jadi kartu tidak dibuat ulang tiap ada kabar baru.
+- Favorit/pengingat yang sengaja dihapus tidak hidup lagi dari cloud setelah sinkron (memakai stempel waktu perubahan).
+- Pengamat siklus hidup tidak lagi gagal terpasang bila Context dibungkus ContextWrapper.
+- Penanda pemuatan katalog (`jalan`) kini atomik karena diakses dari thread utama dan Worker.
+
 ### Dihapus
 - Kartu dan halaman Premium.
 - Menu dan halaman Tentang.

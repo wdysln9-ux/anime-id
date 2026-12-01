@@ -111,7 +111,7 @@ fun Aplikasi() {
     // muat() sendiri menolak jalan ganda dan hanya menukar daftar bila berhasil.
     val lingkupSegar = rememberCoroutineScope()
     DisposableEffect(Unit) {
-        val pemilik = (ctx as? android.app.Activity) as? androidx.lifecycle.LifecycleOwner
+        val pemilik = ctx.cariPemilikSiklus()
         val pengamat =
             androidx.lifecycle.LifecycleEventObserver { _, kejadian ->
                 if (kejadian == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {

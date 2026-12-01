@@ -219,11 +219,12 @@ object KatalogSumber {
     var siap: Boolean by mutableStateOf(false)
     var gagal: Boolean by mutableStateOf(false)
     var mengisi: Boolean by mutableStateOf(false)
-    private var jalan = false
+    private val jalan =
+        java.util.concurrent.atomic
+            .AtomicBoolean(false)
 
     suspend fun muat() {
-        if (jalan) return
-        jalan = true
+        if (!jalan.compareAndSet(false, true)) return
         try {
             // Tahap 1 — CACHE DULU: bila daftar masih kosong (baru buka aplikasi),
             // isi dari salinan disk saat itu juga. Beranda langsung penuh tanpa
@@ -290,7 +291,7 @@ object KatalogSumber {
         } catch (e: Exception) {
             gagal = daftar.isEmpty() && terbaru.isEmpty()
         } finally {
-            jalan = false
+            jalan.set(false)
             mengisi = false
         }
     }
@@ -501,7 +502,7 @@ object KatalogSumber {
         // Ketukan "Coba Lagi": bila daftar masih kosong, matikan status gagal lebih dulu
         // supaya layar kembali ke kerangka pemuatan. Tanpa ini layar galat tetap tampil
         // selama jaringan dicoba ulang, jadi tombolnya terasa tidak bekerja.
-        if (!jalan && daftar.isEmpty()) gagal = false
+        if (!jalan.get() && daftar.isEmpty()) gagal = false
         lingkup.launch { muat() }
     }
 }

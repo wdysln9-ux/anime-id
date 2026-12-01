@@ -356,7 +356,18 @@ fun LayarBeranda(
     val kabar = remember(versiKabar) { bacaKabar(ctx) }
     val adaBaru = kabar.any { !it.dibaca }
     // kabar yang belum dibaca saat lonceng diketuk: diberi tanda di halaman Notifikasi
-    var kabarBaru by remember { mutableStateOf(emptySet<Long>()) }
+    // rememberSaveable (seperti kotakNotif) supaya tanda tidak hilang bila Activity dibuat ulang
+    // saat halaman Notifikasi terbuka.
+    var kabarBaruSimpan by rememberSaveable { mutableStateOf(emptyList<Long>()) }
+    val kabarBaru = remember(kabarBaruSimpan) { kabarBaruSimpan.toSet() }
+    // Kabar yang masuk selagi halaman Notifikasi terbuka (atau halaman dipulihkan terbuka):
+    // ikut diberi tanda lalu ditandai dibaca, supaya titik lonceng tidak menyala sesudah ditutup.
+    LaunchedEffect(kabar, kotakNotif) {
+        if (kotakNotif && kabar.any { !it.dibaca }) {
+            kabarBaruSimpan = (kabarBaruSimpan + kabar.filter { !it.dibaca }.map { it.waktu }).distinct()
+            tandaiKabarDibaca(ctx)
+        }
+    }
     // Bilah atas "masuk-lagi-langsung": sembunyi saat gulir ke bawah, langsung tampil saat gulir ke atas
     val density = LocalDensity.current
     var tinggiBilah by remember { mutableIntStateOf(with(density) { 72.dp.roundToPx() }) }
@@ -480,7 +491,7 @@ fun LayarBeranda(
                                         .size(44.dp)
                                         .clip(CircleShape)
                                         .clickable {
-                                            kabarBaru = kabar.filter { !it.dibaca }.map { it.waktu }.toSet()
+                                            kabarBaruSimpan = kabar.filter { !it.dibaca }.map { it.waktu }
                                             kotakNotif = true
                                             tandaiKabarDibaca(ctx)
                                         }.semantics { contentDescription = if (adaBaru) "Notifikasi, ada yang baru" else "Notifikasi" },

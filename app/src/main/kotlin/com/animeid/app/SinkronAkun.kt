@@ -14,12 +14,14 @@ import org.json.JSONObject
 // data penonton. Satu dokumen per pengguna: pengguna/{uid}, bidang
 // "paket" berisi JSON kecil berbentuk sama dengan penyimpanan lokal.
 // Gabung saat masuk: yang lebih baru menang per judul; favorit dan
-// pengingat digabung utuh; posisi jauh hanya mengisi kunci yang belum
-// ada setempat. Semua kegagalan jaringan diabaikan diam-diam — data
+// pengingat: pertama kali di perangkat ini digabung utuh, sesudahnya sisi yang
+// terakhir diubah menang utuh (supaya yang sengaja dihapus tidak hidup lagi);
+// posisi jauh hanya mengisi kunci yang belum ada setempat.
+// Semua kegagalan jaringan diabaikan diam-diam — data
 // lokal tetap raja dan aplikasi tidak pernah menunggu sinkron.
-// Firebase disiapkan manual dari kode (tanpa berkas google-services),
-// jadi satu-satunya syarat bangun adalah dependensi firebase-auth +
-// firebase-firestore di modul aplikasi.
+// Firebase biasanya sudah dimulai otomatis oleh plugin google-services
+// (app/google-services.json). pastikanFirebase() hanya cadangan: bila belum
+// ada FirebaseApp, ia dibuat dari konstanta di bawah.
 internal object SinkronAkun {
     private const val APP_ID = "1:922679004228:android:1cec1f3495fa83ac17c011"
     private const val API_KEY = "AIzaSyBcGA4wx8ebOvHg05SRSI4tj0iw0EnoljM"
@@ -107,23 +109,47 @@ internal object SinkronAkun {
             if (k.startsWith("pos_") && v is Int) posisi.put(k.removePrefix("pos_"), v)
         }
         o.put("posisi", posisi)
+        o.put("favoritTs", p.getLong("favorit_ts", 0L))
+        o.put("pengingatTs", p.getLong("pengingat_ts", 0L))
         return o
     }
 
     private fun gabungPaket(
         ctx: Context,
         jauh: org.json.JSONObject,
+        uid: String,
     ) {
         val p = prefs(ctx)
         val e = p.edit()
-        val fav = bacaFavorit(ctx).toMutableSet()
-        val arrF = jauh.optJSONArray("favorit")
-        if (arrF != null) for (i in 0 until arrF.length()) fav.add(arrF.optString(i))
-        e.putStringSet("favorit", fav)
-        val ing = bacaPengingat(ctx).toMutableSet()
-        val arrI = jauh.optJSONArray("pengingat")
-        if (arrI != null) for (i in 0 until arrI.length()) ing.add(arrI.optString(i))
-        e.putStringSet("pengingat", ing)
+        // Pertama kali akun ini bertemu perangkat ini: gabung utuh (tidak ada yang hilang).
+        // Sesudahnya, bila kedua sisi punya stempel waktu, sisi yang terakhir diubah menang
+        // utuh — jadi favorit/pengingat yang sengaja dihapus tidak hidup lagi dari cloud.
+        val pernahSinkron = p.getString("sinkron_uid", null) == uid
+
+        fun gabungHimpunan(
+            kunciJson: String,
+            kunciTsJson: String,
+            kunciPrefs: String,
+            kunciTsPrefs: String,
+            lokal: Set<String>,
+        ) {
+            val arr = jauh.optJSONArray(kunciJson) ?: return
+            val dariJauh = HashSet<String>()
+            for (i in 0 until arr.length()) dariJauh.add(arr.optString(i))
+            val tsLokal = p.getLong(kunciTsPrefs, 0L)
+            val tsJauh = jauh.optLong(kunciTsJson, 0L)
+            val hasil =
+                if (pernahSinkron && tsLokal > 0L && tsJauh > 0L) {
+                    if (tsJauh > tsLokal) dariJauh else lokal
+                } else {
+                    lokal + dariJauh
+                }
+            e.putStringSet(kunciPrefs, hasil)
+            val tsBaru = maxOf(tsLokal, tsJauh)
+            if (tsBaru > 0L) e.putLong(kunciTsPrefs, tsBaru)
+        }
+        gabungHimpunan("favorit", "favoritTs", "favorit", "favorit_ts", bacaFavorit(ctx))
+        gabungHimpunan("pengingat", "pengingatTs", "pengingat", "pengingat_ts", bacaPengingat(ctx))
 
         fun petaLanjut(set: Set<String>): HashMap<String, String> {
             val m = HashMap<String, String>()
@@ -183,6 +209,7 @@ internal object SinkronAkun {
                 if (!p.contains(penuh)) e.putInt(penuh, posJauh.optInt(k))
             }
         }
+        e.putString("sinkron_uid", uid)
         e.apply()
     }
 
@@ -238,7 +265,7 @@ internal object SinkronAkun {
                     .addOnSuccessListener { dok ->
                         try {
                             val teks = dok.getString("paket")
-                            if (teks != null) gabungPaket(app, org.json.JSONObject(teks))
+                            if (teks != null) gabungPaket(app, org.json.JSONObject(teks), uid)
                         } catch (e: Exception) {
                         }
                         sibukMuat = false
@@ -258,10 +285,13 @@ internal object SinkronAkun {
     // Unggah paket terbaru, dijeda 5 detik dari perubahan terakhir.
     fun jadwalkan(ctx: Context) {
         val app = ctx.applicationContext
-        tugasKirim?.let { penunda.removeCallbacks(it) }
-        val t = Runnable { kirim(app) }
-        tugasKirim = t
-        penunda.postDelayed(t, 5000)
+        // Dipanggil juga dari Worker (thread latar): `tugasKirim` hanya disentuh di thread utama.
+        penunda.post {
+            tugasKirim?.let { penunda.removeCallbacks(it) }
+            val t = Runnable { kirim(app) }
+            tugasKirim = t
+            penunda.postDelayed(t, 5000)
+        }
     }
 
     private fun kirim(ctx: Context) {

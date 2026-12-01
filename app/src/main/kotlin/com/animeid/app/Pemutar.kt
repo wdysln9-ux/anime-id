@@ -617,7 +617,7 @@ fun PemutarExo(
     // Jeda otomatis saat aplikasi tidak lagi tampil (Beranda tanpa PiP, atau jendela PiP ditutup),
     // supaya suara tidak terus berjalan di latar.
     DisposableEffect(exo) {
-        val pemilik = (ctx as? android.app.Activity) as? androidx.lifecycle.LifecycleOwner
+        val pemilik = ctx.cariPemilikSiklus()
         val pengamat =
             androidx.lifecycle.LifecycleEventObserver { _, kejadian ->
                 if (kejadian == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
@@ -1091,4 +1091,3 @@ fun PemutarExo(
         }
     }
 }
-

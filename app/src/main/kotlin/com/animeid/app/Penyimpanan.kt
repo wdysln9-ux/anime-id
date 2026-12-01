@@ -34,7 +34,11 @@ internal fun simpanFavorit(
     ctx: Context,
     fav: Set<String>,
 ) {
-    prefs(ctx).edit().putStringSet("favorit", fav).apply()
+    prefs(ctx)
+        .edit()
+        .putStringSet("favorit", fav)
+        .putLong("favorit_ts", System.currentTimeMillis())
+        .apply()
     SinkronAkun.jadwalkan(ctx)
 }
 
@@ -61,6 +65,21 @@ data class Kabar(
 )
 
 internal var versiKabar by mutableStateOf(0)
+
+// Semua baca-ubah-tulis "kotak_notif" (dari Worker, layar, dan tombol lonceng) memakai kunci
+// ini supaya kabar baru tidak hilang dan status dibaca tidak tertimpa.
+private val kunciKotak = Any()
+
+private val penangkapUtama by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+// versiKabar adalah state Compose: dinaikkan hanya dari thread utama (Worker berjalan di thread latar).
+private fun naikkanVersiKabar() {
+    if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+        versiKabar++
+    } else {
+        penangkapUtama.post { versiKabar++ }
+    }
+}
 
 internal fun bacaKabar(ctx: Context): List<Kabar> =
     try {
@@ -90,7 +109,7 @@ internal fun tulisKabar(
         )
     }
     prefs(ctx).edit().putString("kotak_notif", arr.toString()).apply()
-    versiKabar++
+    naikkanVersiKabar()
 }
 
 internal fun simpanKabar(
@@ -99,12 +118,16 @@ internal fun simpanKabar(
     isi: String,
     idJudul: String?,
 ) {
-    tulisKabar(ctx, listOf(Kabar(judul, isi, idJudul, System.currentTimeMillis(), false)) + bacaKabar(ctx))
+    synchronized(kunciKotak) {
+        tulisKabar(ctx, listOf(Kabar(judul, isi, idJudul, System.currentTimeMillis(), false)) + bacaKabar(ctx))
+    }
 }
 
 internal fun tandaiKabarDibaca(ctx: Context) {
-    val d = bacaKabar(ctx)
-    if (d.any { !it.dibaca }) tulisKabar(ctx, d.map { it.copy(dibaca = true) })
+    synchronized(kunciKotak) {
+        val d = bacaKabar(ctx)
+        if (d.any { !it.dibaca }) tulisKabar(ctx, d.map { it.copy(dibaca = true) })
+    }
 }
 
 internal fun waktuRelatif(w: Long): String {
@@ -238,11 +261,12 @@ internal fun periksaKabarEpisodeLangsung(ctx: Context) {
                 // judul "Segera Tayang" (0 episode) belum dikabari; dikabari begitu episodenya ada
                 if (j.jumlahTercatat > 0) judulBaru.add(j)
             } else if (j.jumlahTercatat > dulu.second) {
-                if (j.id in pengingat) {
-                    // ditangani kabar "Sudah tayang!" di bawah
-                } else if (dulu.second == 0) {
-                    judulBaru.add(j) // dari belum tayang jadi tayang = judul baru rilis
+                if (dulu.second == 0) {
+                    // dari belum tayang jadi tayang. Bila dipasangi pengingat, dikabari lewat
+                    // "Sudah tayang!" di bawah saja; bila tidak, ini judul baru rilis.
+                    if (j.id !in pengingat) judulBaru.add(j)
                 } else {
+                    // sudah pernah tayang: episode baru (pengingat lama yang tersisa tidak menahannya)
                     epBaru.add(j)
                 }
             }
@@ -270,7 +294,10 @@ internal fun periksaKabarEpisodeLangsung(ctx: Context) {
         // Pengingat judul belum tayang: judul yang dipasangi lonceng dan kini
         // sudah punya episode -> kabari penunggunya, lalu lepas pengingatnya.
         if (pengingat.isNotEmpty() && teksLama != null) {
-            val tayang = KatalogSumber.daftar.filter { it.id in pengingat && it.jumlahEpisode > 0 }
+            val sudahAda = KatalogSumber.daftar.filter { it.id in pengingat && it.jumlahEpisode > 0 }
+            // Hanya judul yang pada potret terakhir MASIH belum tayang yang dikabari. Pengingat
+            // judul yang sudah lama tayang (mis. dihidupkan lagi oleh sinkron akun) dibuang diam-diam.
+            val tayang = sudahAda.filter { (lama[it.id]?.second ?: 0) == 0 }
             if (tayang.isNotEmpty()) {
                 val pertama = tayang.first()
                 val isi =
@@ -280,7 +307,10 @@ internal fun periksaKabarEpisodeLangsung(ctx: Context) {
                         "${rapikanJudul(pertama.judul)} dan ${tayang.size - 1} judul lain yang kamu tunggu sudah tayang."
                     }
                 kirimKabar(ctx, 7003, "Sudah tayang!", isi, pertama.id)
-                p.edit().putStringSet("pengingat", pengingat - tayang.map { it.id }.toSet()).apply()
+            }
+            if (sudahAda.isNotEmpty()) {
+                // lewat simpanPengingat supaya sinkron akun ikut diperbarui
+                simpanPengingat(ctx, bacaPengingat(ctx) - sudahAda.map { it.id }.toSet())
             }
         }
         // Potret disimpan PALING AKHIR, sesudah semua kabar terkirim/tersimpan di kotak masuk.
@@ -480,6 +510,10 @@ internal fun simpanPengingat(
     ctx: Context,
     s: Set<String>,
 ) {
-    prefs(ctx).edit().putStringSet("pengingat", s).apply()
+    prefs(ctx)
+        .edit()
+        .putStringSet("pengingat", s)
+        .putLong("pengingat_ts", System.currentTimeMillis())
+        .apply()
     SinkronAkun.jadwalkan(ctx)
 }

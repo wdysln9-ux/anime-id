@@ -82,7 +82,7 @@ Build release (unsigned):
 ./gradlew lintDebug
 ```
 
-Catatan: proyek saat ini belum punya test unit — penambahan test sedang dikerjakan.
+Catatan: test unit baru mencakup pembaca JSON (`JsonAmanTest`); test untuk logika kabar/notifikasi masih perlu ditambahkan.
 Lint dijalankan di CI dan laporannya diunggah sebagai artifact.
 
 ## CI
@@ -100,13 +100,13 @@ Ada juga build malam harian (03:00 WIB), pemindaian keamanan CodeQL
   - `Pemutar.kt`, `MiniPemutar.kt` (ExoPlayer, PiP), `UmpanBalikLompat.kt`, `Komentar.kt`
   - `Katalog.kt` (model + sumber katalog), `Pengunduh.kt`, `Penyimpanan.kt` (SharedPreferences), `SinkronAkun.kt`, `Jaringan.kt`
   - `Tema.kt`, `Komponen.kt`, `Ikon.kt`, `Keadaan.kt`, `PembantuLabel.kt`, `PembantuWaktu.kt`, `StatistikTonton.kt`
+  - `LayarNotifikasi.kt` (kotak masuk kabar rilis, dibuka dari lonceng di Beranda)
 - `app/src/main/baseline-prof.txt` — Baseline Profile
 - `app/src/main/kotlin/com/animeid/app/JsonAman.kt` — pembaca JSON katalog yang aman
 - `app/build.gradle.kts` — konfigurasi modul aplikasi
 - `build.gradle.kts` — konfigurasi root (AGP, Kotlin)
 - `gradle/libs.versions.toml` — katalog versi dependensi
 - `.github/workflows/` — workflow CI (build, CodeQL)
-- `PANDUAN-PROYEK.md` — peta kode dan panduan perbaikan
 - `PRIVACY.md` — kebijakan privasi
 - `CHANGELOG.md` — perubahan per rilis
 

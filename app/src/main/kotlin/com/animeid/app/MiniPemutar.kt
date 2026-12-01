@@ -205,7 +205,7 @@ internal fun MiniIsi(
             }
         exo.addListener(pendengar)
         // jeda otomatis saat aplikasi tidak tampil (sama seperti pemutar utama)
-        val pemilik = (ctx as? android.app.Activity) as? androidx.lifecycle.LifecycleOwner
+        val pemilik = ctx.cariPemilikSiklus()
         val pengamat =
             androidx.lifecycle.LifecycleEventObserver { _, kejadian ->
                 if (kejadian == androidx.lifecycle.Lifecycle.Event.ON_STOP) {

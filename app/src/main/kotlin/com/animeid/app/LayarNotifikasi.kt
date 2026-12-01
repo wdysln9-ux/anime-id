@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -68,7 +69,7 @@ private fun namaGrup(w: Long): String {
     return when {
         selisih <= 0 -> "Hari ini"
         selisih == 1 -> "Kemarin"
-        selisih <= 7 -> "Minggu ini"
+        selisih <= 7 -> "7 hari terakhir"
         else -> "Lebih lama"
     }
 }
@@ -88,6 +89,15 @@ private fun uraiKabar(
             else -> k.judul.trimEnd('!', '.')
         }
     val isi = k.isi
+    // "Judul A dan 2 judul lain dapat episode baru." -> baris utama "Judul A", keterangan
+    // "+2 judul lain dapat episode baru." (dicek lebih dulu: kalau tidak, keterangannya berawalan "Dan").
+    val lain = Regex(" dan (\\d+) judul (?:baru )?lain").find(isi)
+    if (lain != null) {
+        val depan = isi.substring(0, lain.range.first)
+        val jumlah = lain.groupValues[1]
+        val belakang = isi.substring(lain.range.last + 1)
+        return KabarTampil(jenis, depan, "+$jumlah judul lain$belakang")
+    }
     val namaKatalog = j?.let { rapikanJudul(it.judul) }
     if (namaKatalog != null && isi.startsWith(namaKatalog)) {
         val sisa =
@@ -97,10 +107,6 @@ private fun uraiKabar(
                 .removePrefix("—")
                 .trim()
         return KabarTampil(jenis, namaKatalog, if (sisa.isEmpty()) isi else kapital(sisa))
-    }
-    val lain = Regex(" dan (\\d+) judul (?:baru )?lain").find(isi)
-    if (lain != null) {
-        return KabarTampil(jenis, isi.substring(0, lain.range.first), kapital(isi.substring(lain.range.first + 1)))
     }
     val pisah = isi.indexOf(" — ")
     if (pisah > 0) return KabarTampil(jenis, isi.substring(0, pisah), kapital(isi.substring(pisah + 3)))
@@ -124,7 +130,7 @@ fun HalamanNotifikasi(
             notifAktif = izinNotifAktif(ctx)
         }
         cek()
-        val pemilik = (ctx as? android.app.Activity) as? androidx.lifecycle.LifecycleOwner
+        val pemilik = ctx.cariPemilikSiklus()
         val pengamat =
             androidx.lifecycle.LifecycleEventObserver { _, kejadian ->
                 if (kejadian == androidx.lifecycle.Lifecycle.Event.ON_RESUME) cek()
@@ -133,15 +139,32 @@ fun HalamanNotifikasi(
         onDispose { pemilik?.lifecycle?.removeObserver(pengamat) }
     }
     val indeks = remember(daftar) { daftar.associateBy { it.id } }
+    // Key tiap kartu dibuat dari isinya (bukan indeks) supaya tidak bergeser saat kabar baru masuk
+    // di atas; sufiks #n menjamin keunikan bila dua kabar identik.
     val grup =
         remember(kabar) {
-            kabar.groupBy { namaGrup(it.waktu) }.toList()
+            val hitung = HashMap<String, Int>()
+            kabar
+                .map { k ->
+                    val dasar = "kabar-${k.waktu}-${k.judul}-${k.idJudul.orEmpty()}"
+                    val n = (hitung[dasar] ?: 0) + 1
+                    hitung[dasar] = n
+                    (if (n == 1) dasar else "$dasar#$n") to k
+                }.groupBy { namaGrup(it.second.waktu) }
+                .toList()
         }
 
     Column(
         modifier
             .fillMaxSize()
-            .background(Latar)
+            // Halaman ini menimpa Beranda: tanpa pengait pointer, ketukan di area kosongnya
+            // tembus ke poster Beranda di bawahnya. Hanya mendaftar sebagai sasaran sentuhan
+            // (tidak meng-consume), jadi kartu dan gulir tetap bekerja.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent()
+                }
+            }.background(Latar)
             .background(
                 Brush.radialGradient(
                     colors = listOf(Zamrud.copy(alpha = 0.14f), Color.Transparent),
@@ -263,15 +286,16 @@ fun HalamanNotifikasi(
                             color = Redup,
                         )
                     }
-                    for (k in isiGrup) {
+                    for ((kunciItem, k) in isiGrup) {
                         val ke = urutan++
-                        item(key = "kabar-${k.waktu}-$ke", contentType = "kabar") {
+                        item(key = kunciItem, contentType = "kabar") {
                             val j = k.idJudul?.let { indeks[it] }
                             KartuKabar(
                                 k = k,
                                 j = j,
                                 baru = k.waktu in belumDibaca,
                                 urutan = ke,
+                                kunciAnim = kunciItem,
                                 onKlik = { if (j != null) onBuka(j) },
                             )
                         }
@@ -288,6 +312,7 @@ private fun KartuKabar(
     j: Judul?,
     baru: Boolean,
     urutan: Int,
+    kunciAnim: String,
     onKlik: () -> Unit,
 ) {
     val tampil = remember(k, j) { uraiKabar(k, j) }
@@ -295,7 +320,7 @@ private fun KartuKabar(
     Row(
         Modifier
             .fillMaxWidth()
-            .munculBertahap("kabar-${k.waktu}", urutan)
+            .munculBertahap(kunciAnim, urutan)
             .padding(horizontal = 18.dp, vertical = 5.dp)
             .clip(bentuk)
             .background(if (baru) Kartu2 else Kartu)

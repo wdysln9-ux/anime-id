@@ -11,6 +11,7 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -47,14 +49,18 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -63,19 +69,27 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 @Composable
 fun LayarBeranda(
@@ -342,6 +356,40 @@ fun LayarBeranda(
     }
     val kabar = remember(versiKabar) { bacaKabar(ctx) }
     val adaBaru = kabar.any { !it.dibaca }
+    // Bilah atas "masuk-lagi-langsung": sembunyi saat gulir ke bawah, langsung tampil saat gulir ke atas
+    val density = LocalDensity.current
+    var tinggiBilah by remember { mutableIntStateOf(with(density) { 72.dp.roundToPx() }) }
+    var geserBilah by remember { mutableFloatStateOf(0f) }
+    val koneksiGulir =
+        remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    geserBilah = (geserBilah + available.y).coerceIn(-tinggiBilah.toFloat(), 0f)
+                    return Offset.Zero
+                }
+            }
+        }
+    LaunchedEffect(normal) { geserBilah = 0f }
+    LaunchedEffect(daftarBeranda) {
+        // sampai di paling atas (mis. ketuk ikon Beranda) = bilah pasti tampil penuh
+        snapshotFlow { daftarBeranda.canScrollBackward }.collect { if (!it) geserBilah = 0f }
+    }
+    LaunchedEffect(daftarBeranda) {
+        // Snap: begitu gulir berhenti, bilah tidak boleh menggantung setengah jalan;
+        // lebih dari separuh tersembunyi = sembunyi penuh, selain itu = tampil penuh
+        snapshotFlow { daftarBeranda.isScrollInProgress }.collectLatest { sedangGulir ->
+            val tinggi = tinggiBilah.toFloat()
+            if (!sedangGulir && geserBilah < 0f && geserBilah > -tinggi) {
+                val tujuan = if (geserBilah < -tinggi / 2f) -tinggi else 0f
+                animate(geserBilah, tujuan, animationSpec = tween(150, easing = LinearOutSlowInEasing)) { nilai, _ ->
+                    geserBilah = nilai
+                }
+            }
+        }
+    }
 
     // Cahaya zamrud lembut di pojok atas (latar bilah atas + banner)
     Column(
@@ -355,21 +403,26 @@ fun LayarBeranda(
                 ),
             ),
     ) {
-        // Box: hanya untuk menumpuk halaman Notifikasi di atas daftar. Bilah atas
-        // (Anime.id, cari, lonceng) adalah item pertama daftar, jadi ikut tergulir
-        // naik bersama poster sampai terpotong tepat di bawah status bar.
-        Box(Modifier.fillMaxSize()) {
-            LazyColumn(
-                // Normal: daftar dipotong tepat di bawah status bar.
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = alfaHalaman.value }
-                    .then(if (normal) Modifier.padding(top = atas) else Modifier),
-                state = statusDaftar,
-                contentPadding = PaddingValues(top = if (normal) 0.dp else atas, bottom = 118.dp),
-            ) {
-                if (normal) {
-                    item {
+        // Box: menumpuk bilah atas (Anime.id, cari, lonceng) dan halaman Notifikasi di atas daftar.
+        // Bilah atas sembunyi saat gulir ke bawah dan langsung tampil lagi saat gulir ke atas.
+        Box(Modifier.fillMaxSize().nestedScroll(koneksiGulir)) {
+            if (normal) {
+                // Bilah atas melayang di atas daftar; dipotong di bawah status bar saat tersembunyi
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .zIndex(1f)
+                        .fillMaxWidth()
+                        .padding(top = atas)
+                        .clipToBounds(),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .onSizeChanged { if (it.height > 0) tinggiBilah = it.height }
+                            .offset { IntOffset(0, geserBilah.roundToInt()) }
+                            .background(Latar.copy(alpha = 0.94f)),
+                    ) {
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -447,6 +500,20 @@ fun LayarBeranda(
                             }
                         }
                     }
+                }
+            }
+            LazyColumn(
+                // Normal: daftar dipotong tepat di bawah status bar.
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = alfaHalaman.value }
+                    .then(if (normal) Modifier.padding(top = atas) else Modifier),
+                state = statusDaftar,
+                contentPadding = PaddingValues(top = if (normal) 0.dp else atas, bottom = 118.dp),
+            ) {
+                if (normal) {
+                    // Ruang kosong setinggi bilah atas (bilahnya sendiri melayang di atas daftar)
+                    item { Spacer(Modifier.height(with(density) { tinggiBilah.toDp() })) }
                 }
                 if (pen != null) {
                     item {

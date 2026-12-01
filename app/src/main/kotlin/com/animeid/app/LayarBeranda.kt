@@ -7,7 +7,6 @@ package com.animeid.app
 
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -46,7 +45,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -357,6 +355,8 @@ fun LayarBeranda(
     }
     val kabar = remember(versiKabar) { bacaKabar(ctx) }
     val adaBaru = kabar.any { !it.dibaca }
+    // kabar yang belum dibaca saat lonceng diketuk: diberi tanda di halaman Notifikasi
+    var kabarBaru by remember { mutableStateOf(emptySet<Long>()) }
     // Bilah atas "masuk-lagi-langsung": sembunyi saat gulir ke bawah, langsung tampil saat gulir ke atas
     val density = LocalDensity.current
     var tinggiBilah by remember { mutableIntStateOf(with(density) { 72.dp.roundToPx() }) }
@@ -480,6 +480,7 @@ fun LayarBeranda(
                                         .size(44.dp)
                                         .clip(CircleShape)
                                         .clickable {
+                                            kabarBaru = kabar.filter { !it.dibaca }.map { it.waktu }.toSet()
                                             kotakNotif = true
                                             tandaiKabarDibaca(ctx)
                                         }.semantics { contentDescription = if (adaBaru) "Notifikasi, ada yang baru" else "Notifikasi" },
@@ -1344,99 +1345,17 @@ fun LayarBeranda(
                 }
             }
             if (kotakNotif) {
-                // izin/pengaturan notifikasi dicek tiap halaman dibuka dan tiap kembali dari Pengaturan
-                var notifAktif by remember { mutableStateOf(true) }
-                DisposableEffect(Unit) {
-                    fun cek() {
-                        notifAktif = izinNotifAktif(ctx)
-                    }
-                    cek()
-                    val pemilik = (ctx as? android.app.Activity) as? androidx.lifecycle.LifecycleOwner
-                    val pengamat =
-                        androidx.lifecycle.LifecycleEventObserver { _, kejadian ->
-                            if (kejadian == androidx.lifecycle.Lifecycle.Event.ON_RESUME) cek()
-                        }
-                    pemilik?.lifecycle?.addObserver(pengamat)
-                    onDispose { pemilik?.lifecycle?.removeObserver(pengamat) }
-                }
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .zIndex(2f)
-                        .background(Latar)
-                        .statusBarsPadding(),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape).clickable { kotakNotif = false },
-                            contentAlignment = Alignment.Center,
-                        ) { Ikon("kembali", Modifier.size(21.dp), Redup) }
-                        Spacer(Modifier.width(6.dp))
-                        Text("Notifikasi", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Teks)
-                    }
-                    if (!notifAktif) {
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 6.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Kartu)
-                                .clickable {
-                                    try {
-                                        ctx.startActivity(
-                                            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName),
-                                        )
-                                    } catch (e: Exception) {
-                                    }
-                                }.padding(14.dp),
-                        ) {
-                            Text("Notifikasi dimatikan", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Teks)
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                "Kabar episode baru tidak akan muncul di bilah notifikasi. Ketuk untuk mengaktifkannya.",
-                                fontSize = 13.sp,
-                                color = Redup,
-                            )
-                        }
-                    }
-                    if (kabar.isEmpty()) {
-                        KeadaanKosong(
-                            "Belum ada notifikasi",
-                            "Kabar judul dan episode baru akan muncul di sini.",
-                            Modifier.padding(vertical = 40.dp),
-                        )
-                    } else {
-                        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 118.dp)) {
-                            items(kabar.size, contentType = { "kabar" }) { n ->
-                                val k = kabar[n]
-                                Column(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 18.dp, vertical = 5.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(Kartu)
-                                        .clickable {
-                                            val j = k.idJudul?.let { id -> daftar.firstOrNull { it.id == id } }
-                                            if (j != null) {
-                                                kotakNotif = false
-                                                onDetail(j)
-                                            }
-                                        }.padding(14.dp),
-                                ) {
-                                    Text(k.judul, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Teks)
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(k.isi, fontSize = 13.sp, color = Redup)
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(waktuRelatif(k.waktu), fontSize = 11.5.sp, color = Samar)
-                                }
-                            }
-                        }
-                    }
-                }
+                HalamanNotifikasi(
+                    kabar = kabar,
+                    belumDibaca = kabarBaru,
+                    daftar = daftar,
+                    onKembali = { kotakNotif = false },
+                    onBuka = { j ->
+                        kotakNotif = false
+                        onDetail(j)
+                    },
+                    modifier = Modifier.zIndex(2f),
+                )
             }
         }
     }

@@ -21,6 +21,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 - Teks kartu "Dan 2 judul lain…" kini "+2 judul lain…"; label grup "Minggu ini" menjadi "7 hari terakhir".
 - Key kartu notifikasi stabil (tidak lagi memakai indeks), jadi kartu tidak dibuat ulang tiap ada kabar baru.
 - Favorit/pengingat yang sengaja dihapus tidak hidup lagi dari cloud setelah sinkron (memakai stempel waktu perubahan).
+- Header Beranda tidak lagi memakai latar hitam transparan di belakangnya.
 - Pengamat siklus hidup tidak lagi gagal terpasang bila Context dibungkus ContextWrapper.
 - Penanda pemuatan katalog (`jalan`) kini atomik karena diakses dari thread utama dan Worker.
 

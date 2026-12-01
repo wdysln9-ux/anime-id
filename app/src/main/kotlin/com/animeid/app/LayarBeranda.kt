@@ -432,8 +432,7 @@ fun LayarBeranda(
                         Modifier
                             .fillMaxWidth()
                             .onSizeChanged { if (it.height > 0) tinggiBilah = it.height }
-                            .offset { IntOffset(0, geserBilah.roundToInt()) }
-                            .background(Latar.copy(alpha = 0.94f)),
+                            .offset { IntOffset(0, geserBilah.roundToInt()) },
                     ) {
                         Row(
                             Modifier

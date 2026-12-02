@@ -123,6 +123,7 @@ fun Aplikasi() {
     }
     var tab by rememberSaveable { mutableStateOf(0) }
     var halamanAkunBuka by remember { mutableStateOf(false) }
+    var pencarianBuka by remember { mutableStateOf(false) }
     val penyimpanTab = rememberSaveableStateHolder()
     // posisi gulir Detail per judul: bertahan saat Detail dibuang demi Pemutar, dibuang saat Detail ditutup
     val gulirDetail = remember { HashMap<String, LazyListState>() }
@@ -402,6 +403,7 @@ fun Aplikasi() {
                                                         aktif = !tabKeluar,
                                                         favorit = favorit,
                                                         onToggleFav = { toggleFav(it) },
+                                                        onPencarianBuka = { pencarianBuka = it },
                                                     )
                                                 1 ->
                                                     LayarJadwal(
@@ -460,7 +462,7 @@ fun Aplikasi() {
                             // scrim: poster memudar ke warna latar, bukan terpotong lurus di atas navbar
                             val insetBawah = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                             // halaman turunan menu Akun memenuhi layar: navbar dan scrim disembunyikan
-                            val sembunyiBar = tab == 4 && halamanAkunBuka
+                            val sembunyiBar = (tab == 4 && halamanAkunBuka) || (tab == 0 && pencarianBuka)
                             if (!sembunyiBar) {
                                 Box(
                                     Modifier

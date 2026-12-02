@@ -458,9 +458,13 @@ fun BilahBawah(
                 .fillMaxWidth()
                 .clip(CircleShape)
                 .then(if (hemat) Modifier else Modifier.hazeEffect(haze) { blurRadius = 24.dp })
-                .background(Kartu.copy(alpha = if (hemat) 0.94f else 0.58f))
-                .border(1.dp, Garis.copy(alpha = 0.8f), CircleShape)
-                .padding(6.dp),
+                // seragam dengan kapsul cari/lonceng di bilah atas: latar gelap hampir solid + tepi zamrud
+                .background(Latar.copy(alpha = 0.94f))
+                .border(
+                    1.dp,
+                    Brush.horizontalGradient(listOf(Color(0x40FFFFFF), ZamrudTerang.copy(alpha = 0.70f))),
+                    CircleShape,
+                ).padding(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             item.forEachIndexed { i, (ikon, label) ->
@@ -472,7 +476,7 @@ fun BilahBawah(
                     label = "pilTab",
                 )
                 val warna by animateColorAsState(
-                    if (aktif) DiAtasZamrud else Redup,
+                    if (aktif) DiAtasZamrud else Color.White,
                     androidx.compose.animation.core
                         .tween(220),
                     label = "warnaTab",

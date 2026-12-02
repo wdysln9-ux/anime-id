@@ -45,8 +45,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -100,6 +102,8 @@ fun LayarBeranda(
     // Tombol simpan di banner hero: ikut daftar Favorit milik aplikasi.
     favorit: Set<String> = emptySet(),
     onToggleFav: (Judul) -> Unit = {},
+    // Beri tahu induk saat halaman Cari terbuka/tertutup (navbar bawah disembunyikan selama Cari terbuka)
+    onPencarianBuka: (Boolean) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val daftar = KatalogSumber.daftar
@@ -329,6 +333,8 @@ fun LayarBeranda(
         }
     val barisDaftarPen = remember(daftarPen) { daftarPen.chunked(3) }
     val normal = !modeCari && pen == null
+    LaunchedEffect(modeCari) { onPencarianBuka(modeCari) }
+    DisposableEffect(Unit) { onDispose { onPencarianBuka(false) } }
     // Beranda punya state gulir sendiri (posisinya utuh saat halaman penuh/pencarian dibuka);
     // halaman penuh & pencarian memakai state baru tiap dibuka, jadi mulai dari atas tanpa
     // kedip lompatan posisi (dulu scrollToItem jalan sesudah frame pertama digambar).
@@ -385,6 +391,18 @@ fun LayarBeranda(
             }
         }
     LaunchedEffect(normal) { geserBilah = 0f }
+    // Logo anime.id hanya tampil di paling atas; begitu daftar tergulir ia memudar habis
+    // (tidak muncul lagi walau bilah muncul kembali saat gulir ke bawah).
+    val alfaLogo by remember {
+        derivedStateOf {
+            if (daftarBeranda.firstVisibleItemIndex > 0) {
+                0f
+            } else {
+                (1f - daftarBeranda.firstVisibleItemScrollOffset / 120f).coerceIn(0f, 1f)
+            }
+        }
+    }
+    val tergulir by remember { derivedStateOf { alfaLogo < 1f } }
     LaunchedEffect(daftarBeranda) {
         // sampai di paling atas (mis. ketuk ikon Beranda) = bilah pasti tampil penuh
         snapshotFlow { daftarBeranda.canScrollBackward }.collect { if (!it) geserBilah = 0f }
@@ -441,7 +459,7 @@ fun LayarBeranda(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             // Wordmark polos (tanpa kapsul) supaya tidak terlihat seperti tombol
-                            Row(Modifier.weight(1f)) {
+                            Row(Modifier.weight(1f).graphicsLayer { alpha = alfaLogo }) {
                                 Text(
                                     "anime",
                                     modifier = Modifier.alignByBaseline(),
@@ -468,10 +486,15 @@ fun LayarBeranda(
                             Row(
                                 Modifier
                                     .clip(CircleShape)
-                                    .background(Color(0x14FFFFFF))
+                                    .background(if (tergulir) Latar.copy(alpha = 0.94f) else Color(0x14FFFFFF))
                                     .border(
                                         1.dp,
-                                        Brush.horizontalGradient(listOf(Color(0x1FFFFFFF), ZamrudTerang.copy(alpha = 0.40f))),
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                Color(if (tergulir) 0x40FFFFFF else 0x1FFFFFFF),
+                                                ZamrudTerang.copy(alpha = if (tergulir) 0.70f else 0.40f),
+                                            ),
+                                        ),
                                         CircleShape,
                                     ).padding(2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -483,7 +506,7 @@ fun LayarBeranda(
                                         .clickable { modeCari = true }
                                         .semantics { contentDescription = "Cari" },
                                     contentAlignment = Alignment.Center,
-                                ) { Ikon("cari", Modifier.size(22.dp), Teks) }
+                                ) { Ikon("cari", Modifier.size(24.dp), Color.White) }
                                 Box(Modifier.width(1.dp).height(18.dp).background(Color(0x29FFFFFF)))
                                 Box(
                                     Modifier
@@ -496,7 +519,7 @@ fun LayarBeranda(
                                         }.semantics { contentDescription = if (adaBaru) "Notifikasi, ada yang baru" else "Notifikasi" },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Ikon("lonceng", Modifier.size(22.dp), Teks)
+                                    Ikon("lonceng", Modifier.size(24.dp), Color.White)
                                     if (adaBaru) {
                                         Box(
                                             Modifier
@@ -521,7 +544,7 @@ fun LayarBeranda(
                     .graphicsLayer { alpha = alfaHalaman.value }
                     .then(if (normal) Modifier.padding(top = atas) else Modifier),
                 state = statusDaftar,
-                contentPadding = PaddingValues(top = if (normal) 0.dp else atas, bottom = 118.dp),
+                contentPadding = PaddingValues(top = if (normal) 0.dp else atas, bottom = if (modeCari) 24.dp else 118.dp),
             ) {
                 if (normal) {
                     // Ruang kosong setinggi bilah atas (bilahnya sendiri melayang di atas daftar)
@@ -786,7 +809,7 @@ fun LayarBeranda(
                             val bentukTile = RoundedCornerShape(14.dp)
                             items(
                                 trending
-                                    .take(8)
+                                    .take(6)
                                     .withIndex()
                                     .toList()
                                     .chunked(2),
@@ -850,37 +873,6 @@ fun LayarBeranda(
                                     repeat(2 - pasang.size) { Spacer(Modifier.weight(1f)) }
                                 }
                                 Spacer(Modifier.height(10.dp))
-                            }
-                        }
-                        // Baris poster per genre (gaya aplikasi populer) — ditempatkan di
-                        // halaman pencarian atas perintah pengguna 2026-11-23, bukan di beranda.
-                        items(genreBersih.take(4), key = { "baris-$it" }, contentType = { "barisGenre" }) { g ->
-                            Column {
-                                Spacer(Modifier.height(18.dp))
-                                JudulBagian(
-                                    g,
-                                    Modifier.padding(horizontal = 18.dp),
-                                    onLihatSemua = {
-                                        asalCari = true
-                                        penuh = g
-                                        modeCari = false
-                                        kueri = ""
-                                    },
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 18.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    val isiGenre =
-                                        sudahTayang
-                                            .filter { g in it.genres }
-                                            .sortedByDescending { it.skor }
-                                            .take(10)
-                                    items(isiGenre, key = { it.id }, contentType = { "posterGenre" }) { j ->
-                                        KartuPoster(j, onKlik = { onDetail(j) }, modifier = Modifier.width(104.dp))
-                                    }
-                                }
                             }
                         }
                     } else if (hasilCari.isEmpty()) {
